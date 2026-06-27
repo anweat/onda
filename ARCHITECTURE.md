@@ -249,13 +249,15 @@ interface GeometrySpec {
 
 ### 2.10 Orchestrator — LLM 输出边界 ✅
 
-`packages/orchestrator` 不绑定具体模型 SDK，只固化模型输出和校验回喂边界：
+`packages/orchestrator` 不绑定具体模型 SDK，只固化模型输出、校验回喂和内存渲染边界：
 
 - `ondaGenerationSchema` / `ondaGenerationTool`：约束模型一次性产出 `algorithmJs + watch + manifest`。
-- `componentCards` / `goldenExamples` / `selectOrchestrationContext(goal)`：按概念选择组件卡片和现有 golden example，供 prompt 或检索注入使用。
+- `componentCards` / `goldenExamples` / `selectOrchestrationContext(goal)`：按概念选择 8/8 组件卡片和现有 golden example，供 prompt 或检索注入使用。
 - `validateGeneration(input)`：形状检查 → `traceCode` → `compileManifest` → registry/channel 校验 → layout 诊断；失败统一返回 `GenerationDiagnostic[]`。
+- `generateProgram(goal, llmClient, {maxRetries})`：调用可注入 LLM client，失败时把上一轮结构化诊断回喂重试。
+- `renderValidatedGeneration(validation)` / `renderGeneration(input)`：把已验证产物转成内存里的 Lottie JSON 与 PNG frame buffers。
 
-它只负责**约束、选择上下文、校验**，不自动修复、不直接渲染、不持有 provider 凭据。
+它只负责**约束、选择上下文、调用抽象模型接口、校验、内存产物生成**，不持有 provider 凭据、不做文件系统写入、不编码 mp4。
 
 ---
 
@@ -315,15 +317,17 @@ interface GeometrySpec {
 
 **v0.3（LLM 编排层第一切片）✅ 已开始**
 - `@onda/orchestrator`：structured-output schema / function-calling tool descriptor。
-- 组件卡片 + golden example 元数据 + `selectOrchestrationContext(goal)`。
+- 8/8 组件卡片 + golden example 元数据 + `selectOrchestrationContext(goal)`，包含排序/数值等基础共现召回。
 - `validateGeneration(input)`：模型产物 → trace/compile/layout 校验 → 结构化诊断。
+- `generateProgram()`：可注入 LLM client + 诊断回喂重试。
+- `renderGeneration()`：已验证 program → Lottie + PNG frame buffers。
 - CI：`pnpm test` + `pnpm build`，确保 vitest 与 `tsc -b` 都跑。
 
 **待办（巩固轮 + 后续）**
 - 🟡 **坐标轴刻度/网格/标签**：cartesian 目前只有零轴。
 - 🔶 **SpaceAdapter 收口**：落地或删除（见 §2.6）。
 - 🔶 **缓动**：插值为线性，缺 ease-in-out。
-- 🔶 **LLM provider 接入**：把 `@onda/orchestrator` 的 schema/诊断接入实际模型重试循环。
+- 🔶 **LLM provider adapter**：为 `@onda/orchestrator` 的 `OndaLlmClient` 增加具体模型适配器与 CLI 开关。
 - 🔶 几何构造层、card.md 检索、`viz.event()` 显式打点、MoVer 式运动验证。
 
 ---

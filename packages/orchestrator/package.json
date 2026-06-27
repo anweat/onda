@@ -12,6 +12,7 @@
     "@onda/contracts": "workspace:*",
     "@onda/interpreter": "workspace:*",
     "@onda/layout": "workspace:*",
-    "@onda/manifest": "workspace:*"
+    "@onda/manifest": "workspace:*",
+    "@onda/renderer": "workspace:*"
   }
 }

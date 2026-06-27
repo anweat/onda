@@ -2,7 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "types": ["node"]
   },
   "include": ["src/**/*"],
   "references": [
@@ -10,6 +11,7 @@
     { "path": "../interpreter" },
     { "path": "../manifest" },
     { "path": "../components" },
-    { "path": "../layout" }
+    { "path": "../layout" },
+    { "path": "../renderer" }
   ]
 }

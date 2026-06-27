@@ -22,9 +22,16 @@ export const componentCards: ComponentCard[] = [
   {
     id: "trace/Array1D",
     artifact: "Cell[]",
-    concepts: ["array", "sort", "swap", "compare"],
+    concepts: ["array", "sort", "swap", "compare", "sequence"],
     watch: "Bind an array variable with identity:'by_value' for moving values, or identity:'by_index' for fixed slots.",
     manifest: "Use as a subject with bind:'snapshot.<arrayVar>'. Pointers can anchor to element indexes.",
+  },
+  {
+    id: "trace/Array2D",
+    artifact: "Cell[]",
+    concepts: ["array", "matrix", "grid", "heatmap", "table"],
+    watch: "Bind a flat array with component:'trace/Array2D'. Use identity:'by_index' when cells represent fixed grid slots.",
+    manifest: "Use as a subject with bind:'snapshot.<arrayVar>' and style.columns to define the grid width.",
   },
   {
     id: "trace/Pointer",
@@ -34,11 +41,25 @@ export const componentCards: ComponentCard[] = [
     manifest: "Use role:{indicator:'<arrayNode>'} and bind:'snapshot.<indexVar>'.",
   },
   {
+    id: "source-listing",
+    artifact: "string",
+    concepts: ["code", "source", "listing", "line", "highlight"],
+    watch: "No watch binding required. CodeListing is normally fed by renderer-side source text or static data.",
+    manifest: "Use as a companion when the animation should show source code beside the subject.",
+  },
+  {
     id: "narrator",
     artifact: "string",
     concepts: ["explain", "caption", "narration"],
     watch: "No watch binding required.",
     manifest: "Use role:'overlay'. Drive text through script actions: {verb:'say', target:'<narratorId>', args:{text:'...'}}.",
+  },
+  {
+    id: "plot/Curve",
+    artifact: "Point[]",
+    concepts: ["plot", "curve", "function", "cartesian2d", "loss", "numeric"],
+    watch: "Use when a Point[] channel is available, or provide static curve data through the rendering layer.",
+    manifest: "Use a cartesian2d space and bind:'snapshot.<curveChannel>' for sampled function curves.",
   },
   {
     id: "plot/Trajectory",
@@ -72,7 +93,7 @@ export const goldenExamples: GoldenExample[] = [
 ];
 
 export function selectOrchestrationContext(goal: string): OrchestrationContext {
-  const tokens = tokenize(goal);
+  const tokens = expandConcepts(tokenize(goal));
   const score = (concepts: string[]): number => concepts.reduce((sum, concept) => sum + (tokens.has(concept) ? 1 : 0), 0);
 
   const selectedCards = componentCards.filter((card) => score(card.concepts) > 0);
@@ -89,9 +110,12 @@ function tokenize(goal: string): Set<string> {
   const aliases: Record<string, string[]> = {
     sort: ["sort", "sorting", "bubble", "冒泡", "排序"],
     array: ["array", "数组"],
+    matrix: ["matrix", "2d", "grid", "heatmap", "矩阵", "二维", "网格", "热力"],
     pointer: ["pointer", "index", "指针", "下标"],
+    code: ["code", "source", "listing", "源码", "代码", "高亮"],
     gradient: ["gradient", "descent", "梯度"],
     loss: ["loss", "损失"],
+    curve: ["curve", "function", "plot", "曲线", "函数", "坐标"],
     trajectory: ["trajectory", "path", "轨迹"],
     narration: ["narration", "caption", "explain", "讲解", "旁白", "字幕"],
   };
@@ -103,4 +127,28 @@ function tokenize(goal: string): Set<string> {
     if (token) tokens.add(token);
   }
   return tokens;
+}
+
+function expandConcepts(tokens: Set<string>): Set<string> {
+  const expanded = new Set(tokens);
+  if (expanded.has("sort")) {
+    expanded.add("array");
+    expanded.add("pointer");
+    expanded.add("narration");
+  }
+  if (expanded.has("matrix")) {
+    expanded.add("array");
+  }
+  if (expanded.has("gradient") || expanded.has("loss")) {
+    expanded.add("numeric");
+    expanded.add("trajectory");
+    expanded.add("curve");
+    expanded.add("point");
+    expanded.add("narration");
+  }
+  if (expanded.has("code")) {
+    expanded.add("source");
+    expanded.add("listing");
+  }
+  return expanded;
 }

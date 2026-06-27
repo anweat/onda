@@ -1,5 +1,9 @@
 export { componentCards, goldenExamples, selectOrchestrationContext } from "./context.js";
 export type { ComponentCard, GoldenExample, OrchestrationContext } from "./context.js";
+export { generateProgram } from "./runner.js";
+export type { GenerateProgramOptions, GenerateProgramResult, GenerationAttempt, OndaLlmClient, OndaLlmRequest } from "./runner.js";
+export { renderGeneration, renderValidatedGeneration } from "./render.js";
+export type { GenerationRenderOptions, GenerationRenderResult } from "./render.js";
 export { ondaGenerationSchema, ondaGenerationTool } from "./schema.js";
 export type { OndaGenerationTool } from "./schema.js";
 export { validateGeneration } from "./validation.js";

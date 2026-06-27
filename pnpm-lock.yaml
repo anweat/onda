@@ -91,6 +91,9 @@ importers:
       '@onda/manifest':
         specifier: workspace:*
         version: link:../manifest
+      '@onda/renderer':
+        specifier: workspace:*
+        version: link:../renderer
 
   packages/renderer:
     dependencies:
