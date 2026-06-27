@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Manifest, WatchConfig } from "@onda/contracts";
-import { runPipeline } from "./index.js";
+import type { OndaLlmClient } from "@onda/orchestrator";
+import { generatePipeline, runPipeline } from "./index.js";
 
 describe("runPipeline", () => {
   it("writes MVP pipeline artifacts for a bubble-sort fixture", async () => {
@@ -27,6 +28,29 @@ describe("runPipeline", () => {
     expect(result.snapshots.length).toBeGreaterThan(1);
     expect(result.layout.pass).toBe(true);
     expect(lottie.layers.map((layer) => layer.nm).sort()).toEqual(["c0", "c1", "c2"]);
+    expect(renderResult.mp4).toBeUndefined();
+  });
+
+  it("writes generated program files and pipeline artifacts from an LLM client", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "onda-generate-"));
+    const output = path.join(root, "out");
+    const client: OndaLlmClient = {
+      async callTool() {
+        return {
+          algorithmJs: bubbleSortCode,
+          watch,
+          manifest,
+        };
+      },
+    };
+
+    const result = await generatePipeline("讲冒泡排序", output, client, { maxRetries: 0 });
+    const attempts = JSON.parse(await readFile(path.join(output, "generation_attempts.json"), "utf8")) as { ok: boolean };
+    const renderResult = JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as { mp4?: string };
+
+    expect(result.pipeline.snapshots.length).toBeGreaterThan(1);
+    expect(attempts.ok).toBe(true);
+    expect(await readFile(path.join(output, "algorithm.js"), "utf8")).toContain("bubbleSort");
     expect(renderResult.mp4).toBeUndefined();
   });
 });

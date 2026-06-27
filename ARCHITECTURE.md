@@ -259,6 +259,8 @@ interface GeometrySpec {
 
 它只负责**约束、选择上下文、调用抽象模型接口、校验、内存产物生成**，不持有 provider 凭据、不做文件系统写入、不编码 mp4。
 
+CLI 侧提供 OpenAI Responses API adapter：`onda generate <goal>` 读取环境变量 API key，调用 `generateProgram()`，把 `algorithm.js/watch.json/manifest.json/generation_attempts.json` 写入输出目录，再复用 `runPipeline()` 生成 Lottie/PNG/可选 mp4。
+
 ---
 
 ## 三、各模块实现思路（现状）
@@ -321,13 +323,14 @@ interface GeometrySpec {
 - `validateGeneration(input)`：模型产物 → trace/compile/layout 校验 → 结构化诊断。
 - `generateProgram()`：可注入 LLM client + 诊断回喂重试。
 - `renderGeneration()`：已验证 program → Lottie + PNG frame buffers。
+- `onda generate`：OpenAI Responses API adapter + 文件落盘 + 复用 pipeline 出片。
 - CI：`pnpm test` + `pnpm build`，确保 vitest 与 `tsc -b` 都跑。
 
 **待办（巩固轮 + 后续）**
 - 🟡 **坐标轴刻度/网格/标签**：cartesian 目前只有零轴。
 - 🔶 **SpaceAdapter 收口**：落地或删除（见 §2.6）。
 - 🔶 **缓动**：插值为线性，缺 ease-in-out。
-- 🔶 **LLM provider adapter**：为 `@onda/orchestrator` 的 `OndaLlmClient` 增加具体模型适配器与 CLI 开关。
+- 🔶 **更多 LLM provider adapter**：当前 CLI 有 OpenAI Responses adapter；后续可加本地模型/其他 provider。
 - 🔶 几何构造层、card.md 检索、`viz.event()` 显式打点、MoVer 式运动验证。
 
 ---

@@ -6,6 +6,7 @@
 
 ```bash
 onda run examples/bubble-sort --out runs/bubble-sort
+onda generate "讲冒泡排序" --out runs/generated-bubble
 ```
 
 ## 输入文件
@@ -17,6 +18,8 @@ onda run examples/bubble-sort --out runs/bubble-sort
 
 ## 输出文件
 
+- `algorithm.js` / `watch.json` / `manifest.json`：`generate` 命令会先写出模型生成的可复现输入。
+- `generation_attempts.json`：`generate` 命令写出选中的上下文、失败诊断与重试记录。
 - `snapshot_log.json`
 - `stage_ir.json`
 - `layout_result.json`
@@ -30,3 +33,13 @@ onda run examples/bubble-sort --out runs/bubble-sort
 - 输入校验失败应输出清晰错误并非零退出。
 - MVP 不做文件监听、不做预览服务。
 - MP4 封装依赖本机 `ffmpeg` 命令；缺失时记录诊断，不影响 JSON/PNG/Lottie 产物生成。
+
+## LLM generate
+
+`onda generate` 使用 CLI 侧 OpenAI Responses API adapter：
+
+- 读取 `OPENAI_API_KEY` 或 `ONDA_OPENAI_API_KEY`。
+- 默认模型可用 `ONDA_OPENAI_MODEL` 或 `--model` 覆盖。
+- 默认 reasoning effort 可用 `ONDA_OPENAI_REASONING` 或 `--reasoning-effort` 覆盖。
+- `--max-retries <n>` 控制校验失败后的诊断回喂重试次数，默认 2。
+- `--no-mp4` 跳过 ffmpeg 编码，只输出 JSON/Lottie/PNG。

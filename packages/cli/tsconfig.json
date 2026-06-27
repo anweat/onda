@@ -12,6 +12,7 @@
     { "path": "../manifest" },
     { "path": "../components" },
     { "path": "../layout" },
-    { "path": "../renderer" }
+    { "path": "../renderer" },
+    { "path": "../orchestrator" }
   ]
 }

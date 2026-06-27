@@ -16,6 +16,7 @@
     "@onda/manifest": "workspace:*",
     "@onda/components": "workspace:*",
     "@onda/layout": "workspace:*",
-    "@onda/renderer": "workspace:*"
+    "@onda/renderer": "workspace:*",
+    "@onda/orchestrator": "workspace:*"
   }
 }
