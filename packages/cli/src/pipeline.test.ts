@@ -1,0 +1,69 @@
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import type { Manifest, WatchConfig } from "@onda/contracts";
+import { runPipeline } from "./index.js";
+
+describe("runPipeline", () => {
+  it("writes MVP pipeline artifacts for a bubble-sort fixture", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "onda-pipeline-"));
+    const input = path.join(root, "input");
+    const output = path.join(root, "out");
+    await mkdir(input, { recursive: true });
+
+    await writeFile(path.join(input, "algorithm.js"), bubbleSortCode, "utf8");
+    await writeJson(path.join(input, "watch.json"), watch);
+    await writeJson(path.join(input, "manifest.json"), manifest);
+
+    const result = await runPipeline(input, output);
+    const lottie = JSON.parse(await readFile(path.join(output, "animation.lottie.json"), "utf8")) as {
+      layers: Array<{ nm: string }>;
+    };
+    const renderResult = JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as {
+      mp4?: string;
+    };
+
+    expect(result.snapshots.length).toBeGreaterThan(1);
+    expect(result.layout.pass).toBe(true);
+    expect(lottie.layers.map((layer) => layer.nm).sort()).toEqual(["c0", "c1", "c2"]);
+    expect(renderResult.mp4).toBeUndefined();
+  });
+});
+
+const watch: WatchConfig = {
+  variables: {
+    arr: { component: "Array1D", identity: "by_value" },
+    i: { component: "Pointer", into: "arr", label: "i" },
+  },
+  sampling: { strategy: "on_write", targets: ["arr"] },
+};
+
+const manifest: Manifest = {
+  items: [
+    { id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" },
+    { id: "ptr_i", kind: "trace/Pointer", role: { indicator: "array" }, bind: "snapshot.i", style: { label: "i" } },
+  ],
+};
+
+const bubbleSortCode = `
+function bubbleSort(arr) {
+  var n = arr.length;
+  for (var i = 0; i < n; i++) {
+    for (var j = 0; j < n - i - 1; j++) {
+      if (arr[j] > arr[j + 1]) {
+        var tmp = arr[j];
+        arr[j] = arr[j + 1];
+        arr[j + 1] = tmp;
+      }
+    }
+  }
+}
+
+var arr = [3, 1, 2];
+bubbleSort(arr);
+`;
+
+async function writeJson(file: string, value: unknown): Promise<void> {
+  await writeFile(file, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}

@@ -1,0 +1,9 @@
+{
+  "variables": {
+    "theta": { "component": "plot/Point" },
+    "loss": { "component": "plot/Point" },
+    "path": { "component": "plot/Trajectory", "x": "theta", "y": "loss" }
+  },
+  "sampling": { "strategy": "every_nth", "targets": ["path"], "n": 1 },
+  "scope": { "entry": "gradientDescent" }
+}

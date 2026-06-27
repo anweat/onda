@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.codegraph/
+.cursor/
+.DS_Store
+runs/
+*.log

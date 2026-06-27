@@ -1,0 +1,17 @@
+{
+  "name": "@onda/orchestrator",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@onda/components": "workspace:*",
+    "@onda/contracts": "workspace:*",
+    "@onda/interpreter": "workspace:*",
+    "@onda/layout": "workspace:*",
+    "@onda/manifest": "workspace:*"
+  }
+}

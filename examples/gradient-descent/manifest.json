@@ -1,0 +1,22 @@
+{
+  "beat": 4,
+  "canvas": { "width": 960, "height": 540, "background": "#111827" },
+  "spaces": [
+    { "id": "plot", "adapter": "cartesian2d", "config": { "xRange": [-0.2, 2.6], "yRange": [0, 6.5] } }
+  ],
+  "items": [
+    {
+      "id": "trajectory",
+      "kind": "plot/Trajectory",
+      "role": "subject",
+      "space": "plot",
+      "bind": "snapshot.path",
+      "style": { "stroke": "#a78bfa", "fill": "#f59e0b", "pointSize": 10 }
+    },
+    { "id": "guide", "kind": "narrator", "role": "overlay" }
+  ],
+  "script": [
+    { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Start away from the minimum." } }] },
+    { "at": 4, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Each step moves theta toward lower loss." } }] }
+  ]
+}

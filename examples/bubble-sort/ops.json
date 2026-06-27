@@ -1,0 +1,13 @@
+[
+  { "kind": "init", "container": "arr", "values": [3, 1, 2], "line": 1, "scope": "bubbleSort" },
+  { "kind": "scalar", "name": "i", "value": 0, "line": 2, "stmt": 1, "scope": "bubbleSort" },
+  { "kind": "read", "container": "arr", "index": 0, "line": 3, "stmt": 2 },
+  { "kind": "read", "container": "arr", "index": 1, "line": 3, "stmt": 2 },
+  { "kind": "write", "container": "arr", "index": 0, "value": 1, "line": 4, "stmt": 3, "scope": "bubbleSort" },
+  { "kind": "write", "container": "arr", "index": 1, "value": 3, "line": 4, "stmt": 3, "scope": "bubbleSort" },
+  { "kind": "scalar", "name": "i", "value": 1, "line": 5, "stmt": 4, "scope": "bubbleSort" },
+  { "kind": "read", "container": "arr", "index": 1, "line": 6, "stmt": 5 },
+  { "kind": "read", "container": "arr", "index": 2, "line": 6, "stmt": 5 },
+  { "kind": "write", "container": "arr", "index": 1, "value": 2, "line": 7, "stmt": 6, "scope": "bubbleSort" },
+  { "kind": "write", "container": "arr", "index": 2, "value": 3, "line": 7, "stmt": 6, "scope": "bubbleSort" }
+]

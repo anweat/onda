@@ -1,0 +1,12 @@
+{
+  "canvas": { "width": 960, "height": 540, "background": "#111827" },
+  "items": [
+    { "id": "array", "kind": "trace/Array1D", "role": "subject", "bind": "snapshot.arr" },
+    { "id": "ptr_i", "kind": "trace/Pointer", "role": { "indicator": "array" }, "bind": "snapshot.i", "style": { "label": "i" } },
+    { "id": "guide", "kind": "narrator", "role": "overlay" }
+  ],
+  "script": [
+    { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Start with the unsorted array." } }] },
+    { "at": 3, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Swap adjacent values when the left one is larger." } }] }
+  ]
+}

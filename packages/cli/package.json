@@ -1,0 +1,21 @@
+{
+  "name": "@onda/cli",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "bin": {
+    "onda": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@onda/contracts": "workspace:*",
+    "@onda/interpreter": "workspace:*",
+    "@onda/manifest": "workspace:*",
+    "@onda/components": "workspace:*",
+    "@onda/layout": "workspace:*",
+    "@onda/renderer": "workspace:*"
+  }
+}

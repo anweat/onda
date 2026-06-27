@@ -1,0 +1,20 @@
+{
+  "name": "onda",
+  "version": "0.0.0",
+  "private": true,
+  "description": "代码追踪驱动的动画素材生成器",
+  "packageManager": "pnpm@9.12.0",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "onda": "tsx packages/cli/src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.1.0"
+  }
+}
