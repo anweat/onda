@@ -9,7 +9,8 @@ import { compileManifest } from "@onda/manifest";
 import { createBuiltinRegistry } from "@onda/components";
 import { layoutStage } from "@onda/layout";
 import { renderLottie, renderPngFrames } from "@onda/renderer";
-import { generateProgram, type GenerateProgramResult, type OndaLlmClient } from "@onda/orchestrator";
+import { generateProgram, renderValidatedGeneration, type GenerateProgramResult, type OndaLlmClient } from "@onda/orchestrator";
+import { createClaudeOndaClient } from "@onda/llm-claude";
 import { createOpenAIResponsesClient } from "./openai.js";
 
 export interface PipelineResult {
@@ -27,6 +28,7 @@ export interface RunPipelineOptions {
 
 export interface GeneratePipelineOptions extends RunPipelineOptions {
   maxRetries?: number;
+  allowEmit?: boolean;
 }
 
 export interface GeneratePipelineResult {
@@ -85,7 +87,7 @@ export async function generatePipeline(
   llmClient: OndaLlmClient,
   options: GeneratePipelineOptions = {},
 ): Promise<GeneratePipelineResult> {
-  const generation = await generateProgram(goal, llmClient, { maxRetries: options.maxRetries });
+  const generation = await generateProgram(goal, llmClient, { maxRetries: options.maxRetries, allowEmit: options.allowEmit });
   await mkdir(outDir, { recursive: true });
 
   if (!generation.ok) {
@@ -99,10 +101,31 @@ export async function generatePipeline(
     throw new Error(`Generation failed after ${generation.attempts.length} attempt(s). See generation_attempts.json.`);
   }
 
+  // 直接渲染已验证的 program（trace/emit 通吃），不再回写文件再 trace 一遍。
+  const interpolationFrames = options.interpolationFrames ?? 4;
+  const frameRate = options.frameRate ?? 12;
+  const rendered = renderValidatedGeneration(generation.validation, { interpolationFrames });
+
+  const program = generation.program as Record<string, unknown>;
+  const sourceWrites: Promise<void>[] = [writeJson(path.join(outDir, "program.json"), program)];
+  if (typeof program.emitJs === "string") {
+    sourceWrites.push(writeFile(path.join(outDir, "emit.js"), program.emitJs, "utf8"));
+  } else {
+    sourceWrites.push(writeFile(path.join(outDir, "algorithm.js"), String(program.algorithmJs ?? ""), "utf8"));
+    sourceWrites.push(writeJson(path.join(outDir, "watch.json"), program.watch));
+  }
+  sourceWrites.push(writeJson(path.join(outDir, "manifest.json"), program.manifest));
+
+  const framesDir = path.join(outDir, "frames");
+  await writePngFrames(framesDir, rendered.pngFrames);
+  const mp4Result = options.encodeMp4 ? await tryEncodeMp4(framesDir, path.join(outDir, "animation.mp4"), frameRate) : undefined;
+
   await Promise.all([
-    writeFile(path.join(outDir, "algorithm.js"), generation.program.algorithmJs, "utf8"),
-    writeJson(path.join(outDir, "watch.json"), generation.program.watch),
-    writeJson(path.join(outDir, "manifest.json"), generation.program.manifest),
+    ...sourceWrites,
+    writeJson(path.join(outDir, "snapshot_log.json"), generation.validation.snapshots),
+    writeJson(path.join(outDir, "stage_ir.json"), generation.validation.stage),
+    writeJson(path.join(outDir, "layout_result.json"), generation.validation.layouts[0]),
+    writeJson(path.join(outDir, "animation.lottie.json"), rendered.render.lottie),
     writeJson(path.join(outDir, "generation_attempts.json"), {
       ok: true,
       goal,
@@ -110,9 +133,24 @@ export async function generatePipeline(
       context: generation.context,
       diagnostics: generation.validation.diagnostics,
     }),
+    writeJson(path.join(outDir, "render_result.json"), {
+      frameCount: rendered.render.frameCount,
+      durationMs: rendered.render.durationMs,
+      pngFrameCount: rendered.pngFrames.length,
+      frameRate,
+      interpolationFrames,
+      ...(mp4Result?.ok ? { mp4: "animation.mp4" } : {}),
+      ...(mp4Result && !mp4Result.ok ? { mp4Error: mp4Result.error } : {}),
+      keyframeParams: rendered.render.keyframeParams,
+    }),
   ]);
 
-  const pipeline = await runPipeline(outDir, outDir, options);
+  const pipeline: PipelineResult = {
+    snapshots: generation.validation.snapshots,
+    stage: generation.validation.stage,
+    layout: generation.validation.layouts[0],
+    render: rendered.render,
+  };
   return { generation, pipeline };
 }
 
@@ -193,7 +231,17 @@ async function runProcess(command: string, args: string[]): Promise<void> {
 
 type ParsedArgs =
   | { command: "run"; inputDir: string; outDir: string; encodeMp4: boolean }
-  | { command: "generate"; goal: string; outDir: string; encodeMp4: boolean; model?: string; maxRetries: number; reasoningEffort?: string };
+  | {
+      command: "generate";
+      goal: string;
+      outDir: string;
+      encodeMp4: boolean;
+      provider: "claude" | "openai";
+      model?: string;
+      maxRetries: number;
+      reasoningEffort?: string;
+      allowEmit: boolean;
+    };
 
 function parseArgs(argv: string[]): ParsedArgs {
   if (argv[0] === "run" && argv[1]) {
@@ -209,14 +257,20 @@ function parseArgs(argv: string[]): ParsedArgs {
     const optionStart = firstOptionIndex(argv, 1);
     const goal = argv.slice(1, optionStart).join(" ").trim();
     if (!goal) throw new Error(usage());
+    const provider = flagValue(argv, "--provider") ?? "openai";
+    if (provider !== "claude" && provider !== "openai") {
+      throw new Error("--provider must be 'claude' or 'openai'.");
+    }
     return {
       command: "generate",
       goal,
       outDir: path.resolve(flagValue(argv, "--out") ?? "runs/generated"),
       encodeMp4: !hasFlag(argv, "--no-mp4"),
+      provider,
       model: flagValue(argv, "--model"),
       reasoningEffort: flagValue(argv, "--reasoning-effort"),
       maxRetries: numericFlag(argv, "--max-retries", 2),
+      allowEmit: hasFlag(argv, "--allow-emit"),
     };
   }
 
@@ -233,10 +287,14 @@ async function main(): Promise<void> {
     return;
   }
 
-  const client = createOpenAIResponsesClient({ model: args.model, reasoningEffort: args.reasoningEffort });
+  const client =
+    args.provider === "openai"
+      ? createOpenAIResponsesClient({ model: args.model, reasoningEffort: args.reasoningEffort })
+      : createClaudeOndaClient({ model: args.model });
   const result = await generatePipeline(args.goal, args.outDir, client, {
     encodeMp4: args.encodeMp4,
     maxRetries: args.maxRetries,
+    allowEmit: args.allowEmit,
   });
   process.stdout.write(
     `Onda generate complete: ${result.pipeline.snapshots.length} snapshots, ${result.pipeline.render.frameCount} frames -> ${args.outDir}\n`,
@@ -269,7 +327,7 @@ function usage(): string {
   return [
     "Usage:",
     "  onda run <input-dir> --out <output-dir> [--no-mp4]",
-    "  onda generate <goal> --out <output-dir> [--model <model>] [--max-retries <n>] [--reasoning-effort <effort>] [--no-mp4]",
+    "  onda generate <goal> --out <output-dir> [--provider openai|claude] [--model <model>] [--max-retries <n>] [--reasoning-effort <effort>] [--allow-emit] [--no-mp4]",
   ].join("\n");
 }
 

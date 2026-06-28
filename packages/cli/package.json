@@ -17,6 +17,7 @@
     "@onda/components": "workspace:*",
     "@onda/layout": "workspace:*",
     "@onda/renderer": "workspace:*",
-    "@onda/orchestrator": "workspace:*"
+    "@onda/orchestrator": "workspace:*",
+    "@onda/llm-claude": "workspace:*"
   }
 }

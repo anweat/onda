@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentCards, generateProgram, renderValidatedGeneration, selectOrchestrationContext, validateGeneration } from "./index.js";
+import { componentCards, generateProgram, ondaGenerationSchema, renderValidatedGeneration, selectOrchestrationContext, validateGeneration } from "./index.js";
 import type { GeneratedOndaProgram, GenerationDiagnostic, OndaLlmClient, OndaLlmRequest } from "./index.js";
 
 describe("orchestrator", () => {
@@ -78,6 +78,7 @@ describe("orchestrator", () => {
     expect(requests).toHaveLength(2);
     expect(diagnosticsSeenByRetry[1]).toContainEqual(expect.objectContaining({ code: "unknown_channel" }));
     expect(result.attempts).toHaveLength(1);
+    expect(requests[0].allowEmit).toBe(false);
   });
 
   it("renders a validated program to in-memory artifacts", () => {
@@ -91,6 +92,84 @@ describe("orchestrator", () => {
     expect(result.render.lottie).toBeDefined();
     expect(result.pngFrames.length).toBeGreaterThan(validation.snapshots.length);
     expect(Buffer.isBuffer(result.pngFrames[0])).toBe(true);
+  });
+
+  it("validates an explicitly allowed emit-mode program end to end", () => {
+    const result = validateGeneration(
+      {
+        mode: "emit",
+        emitJs: `
+        var arr = [3, 1, 2];
+        viz.array("arr", arr);
+        viz.step();
+        for (var p = 0; p < 2; p++) {
+          for (var q = 0; q < 2 - p; q++) {
+            if (arr[q] > arr[q + 1]) {
+              var t = arr[q]; arr[q] = arr[q + 1]; arr[q + 1] = t;
+              viz.swap("arr", q, q + 1);
+              viz.step();
+            }
+          }
+        }
+      `,
+        manifest: {
+          items: [{ id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" }],
+        },
+      },
+      { allowEmit: true },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.snapshots.length).toBeGreaterThan(1);
+      expect(result.snapshots[result.snapshots.length - 1].cells.arr.map((c) => c.v)).toEqual([1, 2, 3]);
+    }
+  });
+
+  it("reports a shape diagnostic when emit mode lacks emitJs", () => {
+    const result = validateGeneration(
+      {
+        mode: "emit",
+        manifest: { items: [{ id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" }] },
+      },
+      { allowEmit: true },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ source: "shape", code: "missing_emit" }));
+  });
+
+  it("does not execute emit mode unless explicitly allowed", () => {
+    const result = validateGeneration({
+      mode: "emit",
+      emitJs: `throw new Error("should not run");`,
+      manifest: { items: [{ id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" }] },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ source: "shape", code: "emit_not_allowed" }));
+  });
+
+  it("rejects programs that mix trace and emit frontends", () => {
+    const result = validateGeneration(
+      {
+        mode: "emit",
+        emitJs: `viz.array("arr", [1]); viz.step();`,
+        algorithmJs: "var arr = [1];",
+        watch: { variables: { arr: { component: "trace/Array1D" } }, sampling: { strategy: "on_write" } },
+        manifest: { items: [{ id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" }] },
+      },
+      { allowEmit: true },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ source: "shape", code: "mixed_data_frontends" }));
+  });
+
+  it("constrains the generation schema to trace or emit shapes", () => {
+    expect(ondaGenerationSchema.oneOf).toHaveLength(2);
+    expect(ondaGenerationSchema.oneOf[0]).toMatchObject({ required: ["algorithmJs", "watch", "manifest"] });
+    expect(ondaGenerationSchema.oneOf[1]).toMatchObject({ required: ["mode", "emitJs", "manifest"] });
   });
 });
 

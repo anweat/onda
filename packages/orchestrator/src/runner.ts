@@ -11,6 +11,7 @@ export interface OndaLlmRequest {
   context: OrchestrationContext;
   tool: OndaGenerationTool;
   diagnostics: GenerationDiagnostic[];
+  allowEmit: boolean;
 }
 
 export interface OndaLlmClient {
@@ -20,6 +21,7 @@ export interface OndaLlmClient {
 export interface GenerateProgramOptions {
   maxRetries?: number;
   context?: OrchestrationContext;
+  allowEmit?: boolean;
 }
 
 export interface GenerationAttempt {
@@ -62,8 +64,9 @@ export async function generateProgram(
       context,
       tool: ondaGenerationTool,
       diagnostics,
+      allowEmit: options.allowEmit ?? false,
     });
-    const validation = validateGeneration(candidate);
+    const validation = validateGeneration(candidate, { allowEmit: options.allowEmit ?? false });
     lastValidation = validation;
 
     if (validation.ok) {

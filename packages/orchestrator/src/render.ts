@@ -1,10 +1,10 @@
 import type { RenderResult } from "@onda/contracts";
 import { createBuiltinRegistry } from "@onda/components";
 import { renderLottie, renderPngFrames, type CanvasRenderOptions } from "@onda/renderer";
-import type { GenerationDiagnostic, GenerationValidationResult } from "./validation.js";
+import type { GenerationDiagnostic, GenerationValidationOptions, GenerationValidationResult } from "./validation.js";
 import { validateGeneration } from "./validation.js";
 
-export interface GenerationRenderOptions extends CanvasRenderOptions {}
+export interface GenerationRenderOptions extends CanvasRenderOptions, GenerationValidationOptions {}
 
 export type GenerationRenderResult =
   | {
@@ -20,7 +20,7 @@ export type GenerationRenderResult =
     };
 
 export function renderGeneration(input: unknown, options: GenerationRenderOptions = {}): GenerationRenderResult {
-  const validation = validateGeneration(input);
+  const validation = validateGeneration(input, options);
   if (!validation.ok) return { ok: false, diagnostics: validation.diagnostics, validation };
 
   return renderValidatedGeneration(validation, options);

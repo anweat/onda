@@ -35,6 +35,9 @@ importers:
       '@onda/layout':
         specifier: workspace:*
         version: link:../layout
+      '@onda/llm-claude':
+        specifier: workspace:*
+        version: link:../llm-claude
       '@onda/manifest':
         specifier: workspace:*
         version: link:../manifest
@@ -70,6 +73,12 @@ importers:
       '@onda/contracts':
         specifier: workspace:*
         version: link:../contracts
+
+  packages/llm-claude:
+    dependencies:
+      '@onda/orchestrator':
+        specifier: workspace:*
+        version: link:../orchestrator
 
   packages/manifest:
     dependencies:

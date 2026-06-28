@@ -1,13 +1,21 @@
 import type { LayoutResult, Manifest, SnapshotLog, StageIR, WatchConfig } from "@onda/contracts";
 import { createBuiltinRegistry } from "@onda/components";
-import { traceCode } from "@onda/interpreter";
+import { traceCode, traceEmit } from "@onda/interpreter";
 import { layoutStage } from "@onda/layout";
 import { compileManifest, ManifestCompileError } from "@onda/manifest";
 
-export interface GeneratedOndaProgram {
-  algorithmJs: string;
-  watch: WatchConfig;
-  manifest: Manifest;
+/**
+ * 两种数据前端：
+ *  - trace：js-interpreter 逐步追踪 algorithmJs（ES5），自动推断身份/事件；
+ *  - emit：原生沙箱跑 emitJs，模型用 viz API 显式吐数据。
+ * 两者都产出同一个 SnapshotLog，下游一致。
+ */
+export type GeneratedOndaProgram =
+  | { mode?: "trace"; algorithmJs: string; watch: WatchConfig; manifest: Manifest }
+  | { mode: "emit"; emitJs: string; manifest: Manifest };
+
+export interface GenerationValidationOptions {
+  allowEmit?: boolean;
 }
 
 export interface GenerationDiagnostic {
@@ -35,14 +43,17 @@ export type GenerationValidationResult =
       layouts?: LayoutResult[];
     };
 
-export function validateGeneration(input: unknown): GenerationValidationResult {
-  const shapeDiagnostics = validateShape(input);
+export function validateGeneration(input: unknown, options: GenerationValidationOptions = {}): GenerationValidationResult {
+  const shapeDiagnostics = validateShape(input, options);
   if (shapeDiagnostics.length > 0) return { ok: false, diagnostics: shapeDiagnostics };
 
+  const record = input as Record<string, unknown>;
   const program = input as GeneratedOndaProgram;
   let snapshots: SnapshotLog;
   try {
-    snapshots = traceCode(program.algorithmJs, program.watch);
+    snapshots = isEmitMode(record)
+      ? traceEmit(record.emitJs as string)
+      : traceCode(record.algorithmJs as string, record.watch as WatchConfig);
   } catch (error) {
     return {
       ok: false,
@@ -129,22 +140,58 @@ export function validateGeneration(input: unknown): GenerationValidationResult {
     : { ok: true, diagnostics: layoutDiagnostics, snapshots, stage, layouts };
 }
 
-function validateShape(input: unknown): GenerationDiagnostic[] {
+function validateShape(input: unknown, options: GenerationValidationOptions): GenerationDiagnostic[] {
   const diagnostics: GenerationDiagnostic[] = [];
   if (!isRecord(input)) {
     return [{ source: "shape", code: "not_object", severity: "error", message: "Generation must be an object." }];
   }
-  if (typeof input.algorithmJs !== "string" || input.algorithmJs.trim().length === 0) {
-    diagnostics.push({ source: "shape", code: "missing_algorithm", severity: "error", path: "algorithmJs", message: "algorithmJs must be a non-empty string." });
+  if (input.mode !== undefined && input.mode !== "trace" && input.mode !== "emit") {
+    diagnostics.push({ source: "shape", code: "invalid_mode", severity: "error", path: "mode", message: "mode must be either 'trace' or 'emit'." });
   }
-  if (!isRecord(input.watch)) {
-    diagnostics.push({ source: "shape", code: "missing_watch", severity: "error", path: "watch", message: "watch must be an object." });
-  } else {
-    if (!isRecord(input.watch.variables) || Object.keys(input.watch.variables).length === 0) {
-      diagnostics.push({ source: "shape", code: "missing_watch_variables", severity: "error", path: "watch.variables", message: "watch.variables must contain at least one binding." });
+  if (isEmitMode(input)) {
+    if (!options.allowEmit) {
+      diagnostics.push({
+        source: "shape",
+        code: "emit_not_allowed",
+        severity: "error",
+        path: "mode",
+        message: "emit mode executes generated JavaScript and must be enabled explicitly.",
+      });
     }
-    if (!isRecord(input.watch.sampling) || typeof input.watch.sampling.strategy !== "string") {
-      diagnostics.push({ source: "shape", code: "missing_sampling", severity: "error", path: "watch.sampling", message: "watch.sampling.strategy is required." });
+    if (typeof input.emitJs !== "string" || input.emitJs.trim().length === 0) {
+      diagnostics.push({ source: "shape", code: "missing_emit", severity: "error", path: "emitJs", message: "emitJs must be a non-empty string in emit mode." });
+    }
+    if (input.algorithmJs !== undefined || input.watch !== undefined) {
+      diagnostics.push({
+        source: "shape",
+        code: "mixed_data_frontends",
+        severity: "error",
+        path: "mode",
+        message: "emit mode must not include algorithmJs or watch; use one data frontend per program.",
+      });
+    }
+  } else {
+    if (input.emitJs !== undefined) {
+      diagnostics.push({
+        source: "shape",
+        code: "emit_mode_required",
+        severity: "error",
+        path: "emitJs",
+        message: "emitJs is only valid when mode is 'emit'.",
+      });
+    }
+    if (typeof input.algorithmJs !== "string" || input.algorithmJs.trim().length === 0) {
+      diagnostics.push({ source: "shape", code: "missing_algorithm", severity: "error", path: "algorithmJs", message: "algorithmJs must be a non-empty string (or set mode:'emit' with emitJs)." });
+    }
+    if (!isRecord(input.watch)) {
+      diagnostics.push({ source: "shape", code: "missing_watch", severity: "error", path: "watch", message: "watch must be an object." });
+    } else {
+      if (!isRecord(input.watch.variables) || Object.keys(input.watch.variables).length === 0) {
+        diagnostics.push({ source: "shape", code: "missing_watch_variables", severity: "error", path: "watch.variables", message: "watch.variables must contain at least one binding." });
+      }
+      if (!isRecord(input.watch.sampling) || typeof input.watch.sampling.strategy !== "string") {
+        diagnostics.push({ source: "shape", code: "missing_sampling", severity: "error", path: "watch.sampling", message: "watch.sampling.strategy is required." });
+      }
     }
   }
   if (!isRecord(input.manifest)) {
@@ -176,4 +223,8 @@ function validateChannels(stage: StageIR, snapshots: SnapshotLog): GenerationDia
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isEmitMode(input: Record<string, unknown>): boolean {
+  return input.mode === "emit";
 }

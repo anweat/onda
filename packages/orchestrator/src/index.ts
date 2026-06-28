@@ -7,4 +7,4 @@ export type { GenerationRenderOptions, GenerationRenderResult } from "./render.j
 export { ondaGenerationSchema, ondaGenerationTool } from "./schema.js";
 export type { OndaGenerationTool } from "./schema.js";
 export { validateGeneration } from "./validation.js";
-export type { GeneratedOndaProgram, GenerationDiagnostic, GenerationValidationResult } from "./validation.js";
+export type { GeneratedOndaProgram, GenerationDiagnostic, GenerationValidationOptions, GenerationValidationResult } from "./validation.js";

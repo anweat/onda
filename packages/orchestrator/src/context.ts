@@ -90,6 +90,13 @@ export const goldenExamples: GoldenExample[] = [
     concepts: ["gradient", "loss", "numeric", "trajectory", "cartesian2d"],
     description: "Continuous numeric example: scalar theta/loss pairs accumulate into a Point[] trajectory.",
   },
+  {
+    id: "emit-newton-sqrt",
+    path: "examples/emit-newton-sqrt",
+    concepts: ["numeric", "iteration", "newton", "emit", "trajectory", "curve"],
+    description:
+      "Emit-mode example: native JS drives frames via the viz API (viz.point/viz.step). Use mode:'emit' when an algorithm needs full JS or library calls that js-interpreter tracing can't handle.",
+  },
 ];
 
 export function selectOrchestrationContext(goal: string): OrchestrationContext {
@@ -117,6 +124,7 @@ function tokenize(goal: string): Set<string> {
     loss: ["loss", "损失"],
     curve: ["curve", "function", "plot", "曲线", "函数", "坐标"],
     trajectory: ["trajectory", "path", "轨迹"],
+    numeric: ["numeric", "iterate", "iteration", "newton", "数值", "迭代", "牛顿", "收敛"],
     narration: ["narration", "caption", "explain", "讲解", "旁白", "字幕"],
   };
   const tokens = new Set<string>();
@@ -141,6 +149,8 @@ function expandConcepts(tokens: Set<string>): Set<string> {
   }
   if (expanded.has("gradient") || expanded.has("loss")) {
     expanded.add("numeric");
+  }
+  if (expanded.has("numeric")) {
     expanded.add("trajectory");
     expanded.add("curve");
     expanded.add("point");

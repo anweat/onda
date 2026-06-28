@@ -59,5 +59,6 @@ function request(): OndaLlmRequest {
     context: selectOrchestrationContext("讲冒泡排序"),
     tool: ondaGenerationTool,
     diagnostics: [],
+    allowEmit: false,
   };
 }

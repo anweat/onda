@@ -4,6 +4,7 @@
 > 所有跨模块的数据都只走本文件定义的**端口契约**，模块内部实现可自由替换。
 > 契约的权威来源是 `packages/contracts/src/index.ts`；本文件与之保持一致，标注以代码为准。
 > 状态标注：✅ 已实现 / 🟡 部分实现 / 🔶 未实现（规划中）。
+> 当前提交基线：Round1 收口（v0.3 LLM 编排层第一切片 + emit 前端）；Round2 以 `ROUND2_DEVELOPMENT_PLAN.md` 和 `ROUND2_IMPLEMENTATION_SPEC.md` 为执行依据。
 
 ---
 
@@ -265,8 +266,9 @@ CLI 侧提供 OpenAI Responses API adapter：`onda generate <goal>` 读取环境
 
 ## 三、各模块实现思路（现状）
 
-### 3.1 interpreter ✅
-- **插桩执行**：`new Interpreter(code)` + `step()` 循环；重写 `setValueToScope`/`getProperty`/`setProperty` 捕获被 watch 变量的读/写/标量。产出低层 `RWOp[]`（`instrument.ts`），再由 `trace.ts` 提升成 `SnapshotLog`。
+### 3.1 interpreter ✅（两个数据前端，同一 `SnapshotLog` 契约）
+- **emit 前端**（`emit.ts`，escape hatch）：模型写**原生 JS**（`emitJs`，full ES、可用纯计算库），在 `node:vm` 隔离上下文里运行，通过注入的 `viz` API 显式吐数据：`viz.array/swap/set/scalar/point/event/step`。绕开 js-interpreter 的 ES5/库天花板；身份/采样由模型显式控制（`viz.swap` 显式、`viz.step()` 落帧）。timeout + maxSnapshots 兜底。**注意：vm 非安全沙箱**，跑不可信代码需换 worker/子进程隔离。
+- **trace 前端**（下述）：`new Interpreter(code)` + `step()` 循环；重写 `setValueToScope`/`getProperty`/`setProperty` 捕获被 watch 变量的读/写/标量。产出低层 `RWOp[]`（`instrument.ts`），再由 `trace.ts` 提升成 `SnapshotLog`。适合"展示算法逐步执行"（自动推断身份/事件），代价是 ES5 + js-interpreter 支持范围。
 - **身份追踪**：容器 init 时分配 `c0,c1,…`；`by_value` 下 swap 交换 cell id（id 随值走），`by_index` 下只换值。
 - **swap 跨语句桥接**：`instrument.ts` 用 `pendingWrite` 把 temp 变量交换（`t=a;a=b;b=t`）归并到同一 stmt，使 `trace.ts` 的语句级 swap 识别生效。
 - **事件提升**：内置 `swap`（两写互换值）、`compare`（两读不同下标）；同语句已识别 swap 时抑制 compare。
@@ -279,9 +281,9 @@ CLI 侧提供 OpenAI Responses API adapter：`onda generate <goal>` 读取环境
 - 校验：重复 id、emphasis/role target/action target 引用存在性、`space` 存在性、at/on 互斥、空 on、at 越界。失败抛 `ManifestCompileError`（结构化诊断，供回喂）。
 
 ### 3.3 orchestrator ✅
-- **结构化输出**：JSON schema/tool descriptor 限定 `algorithmJs`、`WatchConfig`、`Manifest` 的可生成形态。
-- **上下文选择**：组件卡片描述 artifact、watch 字段、manifest 用法；golden examples 指向 `examples/bubble-sort` 与 `examples/gradient-descent`。
-- **校验回喂**：`validateGeneration()` 把 trace/manifest/registry/channel/layout 的失败汇总成统一诊断，为下一步“模型重试”留稳定接口。
+- **结构化输出**：JSON schema/tool descriptor 限定生成形态。`mode:"trace"` 走 `algorithmJs`+`WatchConfig`；`mode:"emit"` 走 `emitJs`（无 watch，身份/帧由 viz API 显式控制）。两模式共用 `Manifest`。
+- **上下文选择**：组件卡片描述 artifact、watch 字段、manifest 用法；golden examples 指向 `examples/bubble-sort`、`examples/gradient-descent`、`examples/emit-newton-sqrt`（emit 范例）。`expandConcepts` 做概念共现召回。
+- **校验回喂**：`validateGeneration()` 按 mode 选 `traceCode`/`traceEmit` 产出快照，再把 trace/manifest/registry/channel/layout 的失败汇总成统一诊断；`generateProgram()` 注入式 `OndaLlmClient` + 失败诊断回喂重试；`renderGeneration()` 把已验证 program 直出 lottie/png。
 
 ### 3.4 components ✅（内联注册，🔶 card.md 检索）
 - Array1D（柱）、Array2D（网格/热力）、Pointer（吸附三角）、CodeListing（源码+逐行）、Narrator（气泡，空文本时隐藏）、plot/Curve·Trajectory·Point（cartesian 投影，`mapCartesianPoint` 读 `space.config`/`style` 的 xRange/yRange）。

@@ -14,11 +14,35 @@ const verbs = ["appear", "disappear", "move", "morph", "highlight", "wait", "say
 export const ondaGenerationSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["algorithmJs", "watch", "manifest"],
+  oneOf: [
+    {
+      required: ["algorithmJs", "watch", "manifest"],
+      properties: { mode: { enum: ["trace"] } },
+      not: { required: ["emitJs"] },
+    },
+    {
+      required: ["mode", "emitJs", "manifest"],
+      properties: { mode: { enum: ["emit"] } },
+      not: {
+        anyOf: [{ required: ["algorithmJs"] }, { required: ["watch"] }],
+      },
+    },
+  ],
   properties: {
+    mode: {
+      type: "string",
+      enum: ["trace", "emit"],
+      description:
+        "trace (default): step-trace algorithmJs+watch via js-interpreter (ES5 only). emit: run emitJs through the viz API only when the runtime explicitly allows it.",
+    },
     algorithmJs: {
       type: "string",
-      description: "ES5 JavaScript algorithm code that can run in js-interpreter. Avoid DOM, timers, modules, and host APIs.",
+      description: "Trace mode (required when mode is trace/omitted): ES5 JavaScript to step-trace in js-interpreter. Avoid DOM, timers, modules, and host APIs.",
+    },
+    emitJs: {
+      type: "string",
+      description:
+        "Emit mode (required when mode is 'emit'): pure JS script that builds the animation by calling the injected viz API — viz.array(ch,values), viz.swap(ch,i,j), viz.set(ch,i,v), viz.scalar(name,v), viz.point(ch,x,y), viz.event(type,detail), viz.step({line}). Call viz.step() once per animation frame.",
     },
     watch: {
       type: "object",
@@ -154,7 +178,7 @@ export const ondaGenerationTool = {
   type: "function",
   function: {
     name: "generate_onda_program",
-    description: "Generate an Onda algorithm.js, watch config, and manifest for a deterministic animation.",
+    description: "Generate a deterministic Onda animation program using either trace mode or explicitly allowed emit mode.",
     parameters: ondaGenerationSchema,
   },
 } as const;

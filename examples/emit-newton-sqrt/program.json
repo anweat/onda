@@ -1,0 +1,26 @@
+{
+  "mode": "emit",
+  "emitJs": "var N = 9;\nvar x = N;\nfor (var k = 0; k < 5; k++) {\n  var f = x * x - N;\n  viz.scalar(\"x\", x);\n  viz.point(\"path\", x, f);\n  viz.step({ line: 4 });\n  if (Math.abs(f) < 1e-6) break;\n  x = x - f / (2 * x);\n}\nviz.scalar(\"x\", x);\nviz.point(\"path\", x, x * x - N);\nviz.step({ line: 9 });\n",
+  "manifest": {
+    "beat": 4,
+    "canvas": { "width": 960, "height": 540, "background": "#111827" },
+    "spaces": [
+      { "id": "plot", "adapter": "cartesian2d", "config": { "xRange": [2, 10], "yRange": [-5, 75] } }
+    ],
+    "items": [
+      {
+        "id": "traj",
+        "kind": "plot/Trajectory",
+        "role": "subject",
+        "space": "plot",
+        "bind": "snapshot.path",
+        "style": { "stroke": "#a78bfa", "fill": "#f59e0b", "pointSize": 10 }
+      },
+      { "id": "guide", "kind": "narrator", "role": "overlay" }
+    ],
+    "script": [
+      { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Newton's method: start at x = N on f(x)=x²−N." } }] },
+      { "at": 4, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Each step lands closer to f(x)=0, i.e. x = √N." } }] }
+    ]
+  }
+}
