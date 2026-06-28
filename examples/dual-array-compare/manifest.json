@@ -1,5 +1,5 @@
 {
-  "beat": 6,
+  "beat": 4,
   "canvas": { "width": 1280, "height": 720, "background": "#111827" },
   "items": [
     { "id": "left", "kind": "trace/Array1D", "role": "subject", "bind": "snapshot.left", "style": { "fill": "#38bdf8" } },

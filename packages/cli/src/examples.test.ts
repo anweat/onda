@@ -54,17 +54,26 @@ describe("example smoke regressions", () => {
   it("keeps the dual-array comparison example renderable with grouped roles", async () => {
     const output = await tempOut("onda-example-dual-array-");
     const result = await runPipeline(path.join(projectRoot, "examples/dual-array-compare"), output, { interpolationFrames: 1 });
+    const lottie = await readLottie(output);
     const renderResult = await readRenderResult(output);
     const frameNames = (await readdir(path.join(output, "frames"))).sort();
     const diagnostics = result.layouts.flatMap((layout) => layout.diagnostics.map((diagnostic) => diagnostic.type));
+    const nodeIds = result.stage.nodes.map((node) => node.id);
+    const cellTrackCount = Object.keys(renderResult.keyframeParams.rectTracks).filter((track) => /^c\d+$/.test(track)).length;
 
     expect(result.snapshots.length).toBeGreaterThan(4);
-    expect(result.stage.nodes.map((node) => node.id)).toEqual(["left", "right", "scratch", "ptr_i", "ptr_j", "guide"]);
+    expect(nodeIds).toEqual(expect.arrayContaining(["left", "right", "scratch", "ptr_i", "ptr_j", "guide"]));
+    expect(nodeIds).toHaveLength(6);
     expect(result.stage.nodes.find((node) => node.id === "right")).toMatchObject({ layoutRole: "comparison", target: "left" });
     expect(result.stage.nodes.find((node) => node.id === "scratch")).toMatchObject({ layoutRole: "companion", target: "left" });
     expect(result.layouts.every((layout) => layout.pass)).toBe(true);
     expect(diagnostics).not.toContain("out_of_canvas");
     expect(diagnostics).not.toContain("overlap");
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["ptr_i:path:0", "ptr_j:path:0", "ptr_j:text:1", "guide:text:1"]));
+    expect(cellTrackCount).toBeGreaterThanOrEqual(12);
+    expect(renderResult.keyframeParams.pathTracks["ptr_i:path:0"].length).toBeGreaterThan(0);
+    expect(renderResult.keyframeParams.pathTracks["ptr_j:path:0"].length).toBeGreaterThan(0);
+    expect(renderResult.keyframeParams.textTracks["guide:text:1"].length).toBeGreaterThan(0);
     expect(frameNames.length).toBe(renderResult.pngFrameCount);
     await expectPngHeader(path.join(output, "frames", frameNames[0]));
   });
@@ -72,15 +81,24 @@ describe("example smoke regressions", () => {
   it("keeps the tiny-overlay boundary example inside the canvas", async () => {
     const output = await tempOut("onda-example-tiny-overlay-");
     const result = await runPipeline(path.join(projectRoot, "examples/tiny-overlay"), output, { interpolationFrames: 1 });
+    const lottie = await readLottie(output);
     const renderResult = await readRenderResult(output);
+    const frameNames = (await readdir(path.join(output, "frames"))).sort();
     const diagnostics = result.layouts.flatMap((layout) => layout.diagnostics.map((diagnostic) => diagnostic.type));
+    const nodeIds = result.stage.nodes.map((node) => node.id);
 
     expect(result.stage.canvas).toMatchObject({ width: 100, height: 100 });
-    expect(result.stage.nodes.map((node) => node.id)).toEqual(["array", "guide"]);
+    expect(nodeIds).toEqual(expect.arrayContaining(["array", "guide"]));
+    expect(nodeIds).toHaveLength(2);
     expect(result.layouts.every((layout) => layout.pass)).toBe(true);
     expect(diagnostics).not.toContain("out_of_canvas");
     expect(diagnostics).not.toContain("overlap");
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["guide:rect:0", "guide:text:1"]));
+    expect(Object.keys(renderResult.keyframeParams.rectTracks)).toEqual(expect.arrayContaining(["guide:rect:0"]));
+    expect(renderResult.keyframeParams.textTracks["guide:text:1"].length).toBeGreaterThan(0);
+    expect(frameNames.length).toBe(renderResult.pngFrameCount);
     expect(renderResult.pngFrameCount).toBeGreaterThan(0);
+    await expectPngHeader(path.join(output, "frames", frameNames[0]));
   });
 
   it("keeps the emit Newton sqrt example renderable through orchestrator validation", async () => {
@@ -124,17 +142,19 @@ async function readLottie(output: string): Promise<{ layers: Array<{ nm: string 
 async function readRenderResult(output: string): Promise<{
   pngFrameCount: number;
   keyframeParams: {
-    rectTracks: Record<string, unknown[]>;
-    lineTracks: Record<string, unknown[]>;
-    textTracks: Record<string, unknown[]>;
-  };
-}> {
+      rectTracks: Record<string, unknown[]>;
+      lineTracks: Record<string, unknown[]>;
+      textTracks: Record<string, unknown[]>;
+      pathTracks: Record<string, unknown[]>;
+    };
+  }> {
   return JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as {
     pngFrameCount: number;
     keyframeParams: {
       rectTracks: Record<string, unknown[]>;
       lineTracks: Record<string, unknown[]>;
       textTracks: Record<string, unknown[]>;
+      pathTracks: Record<string, unknown[]>;
     };
   };
 }
