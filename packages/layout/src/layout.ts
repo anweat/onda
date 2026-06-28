@@ -62,6 +62,15 @@ interface TargetGroup {
   ungrouped: StageNode[];
 }
 
+type CompanionPlacement = "left" | "right" | "top";
+type ComparisonFlow = "auto" | "row" | "column";
+
+interface MainLayoutOptions {
+  companionPlacement?: CompanionPlacement;
+  comparisonFlow?: ComparisonFlow;
+  singleMode?: "full" | "centered";
+}
+
 export function layoutStage(stage: StageIR, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
   return solveLayoutProblem(buildLayoutProblem(stage, registry, snapshot), registry, snapshot);
 }
@@ -103,19 +112,33 @@ export function buildLayoutProblem(
 }
 
 export function generateCandidates(problem: LayoutProblem): LayoutCandidate[] {
-  const rects: Record<string, Rect> = {};
-  if (hasTargetedRelations(problem)) {
-    layoutTargetGroups(problem, problem.contentArea, rects);
-  } else {
-    const mainArea = layoutCompanions(problem.companionNodes, problem.contentArea, rects);
-    layoutContentNodes(problem.contentNodes, mainArea, rects);
+  const candidates = [
+    buildMainCandidate(problem, candidateKindFor(problem), "Equivalent to the pre-solver hard-coded layout route."),
+  ];
+  if (isSingleSubjectOnly(problem)) {
+    candidates.push(
+      buildMainCandidate(problem, "single-subject-centered", "Centers the subject while preserving its measured aspect ratio.", {
+        singleMode: "centered",
+      }),
+    );
   }
-  layoutGrid(
-    problem.overlayNodes,
-    { x: MARGIN, y: problem.stage.canvas.height - MARGIN - OVERLAY_H, w: problem.stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
-    rects,
-  );
-  const candidates = [{ kind: candidateKindFor(problem), rects, reason: "Equivalent to the pre-solver hard-coded layout route." }];
+  if (hasSubjectWithCompanion(problem)) {
+    candidates.push(
+      buildMainCandidate(problem, "subject-with-companion-right", "Places companion content to the right of its subject.", {
+        companionPlacement: "right",
+      }),
+      buildMainCandidate(problem, "subject-with-companion-top", "Places companion content above its subject.", {
+        companionPlacement: "top",
+      }),
+    );
+  }
+  if (hasComparison(problem)) {
+    candidates.push(
+      buildMainCandidate(problem, "comparison-column", "Stacks comparison members vertically for narrow or tall canvases.", {
+        comparisonFlow: "column",
+      }),
+    );
+  }
   if (shouldGenerateMultiSubjectAlternatives(problem)) {
     candidates.push(
       buildContentCandidate(problem, "multi-subject-row", "Alternative row layout for multiple comparable subjects.", layoutColumns),
@@ -229,6 +252,29 @@ function shouldGenerateMultiSubjectAlternatives(problem: LayoutProblem): boolean
   return subjects.length > 2 && comparisons.length === 0 && !hasTargetedRelations(problem);
 }
 
+function isSingleSubjectOnly(problem: LayoutProblem): boolean {
+  return (
+    problem.contentNodes.length === 1 &&
+    problem.contentNodes[0].layoutRole === "subject" &&
+    problem.companionNodes.length === 0
+  );
+}
+
+function hasSubjectWithCompanion(problem: LayoutProblem): boolean {
+  return problem.companionNodes.length > 0 && problem.contentNodes.some((node) => node.layoutRole === "subject");
+}
+
+function hasComparison(problem: LayoutProblem): boolean {
+  return problem.contentNodes.some((node) => node.layoutRole === "subject") && problem.contentNodes.some((node) => node.layoutRole === "comparison");
+}
+
+function buildMainCandidate(problem: LayoutProblem, kind: string, reason: string, options: MainLayoutOptions = {}): LayoutCandidate {
+  const rects: Record<string, Rect> = {};
+  layoutMain(problem, rects, options);
+  layoutOverlayNodes(problem, rects);
+  return { kind, rects, reason };
+}
+
 function buildContentCandidate(
   problem: LayoutProblem,
   kind: string,
@@ -236,25 +282,91 @@ function buildContentCandidate(
   layoutContent: (nodes: StageNode[], area: Rect, rects: Record<string, Rect>) => void,
 ): LayoutCandidate {
   const rects: Record<string, Rect> = {};
-  const mainArea = layoutCompanions(problem.companionNodes, problem.contentArea, rects);
+  const mainArea = layoutCompanions(problem, problem.companionNodes, problem.contentArea, rects);
   layoutContent(problem.contentNodes, mainArea, rects);
+  layoutOverlayNodes(problem, rects);
+  return { kind, rects, reason };
+}
+
+function layoutMain(problem: LayoutProblem, rects: Record<string, Rect>, options: MainLayoutOptions): void {
+  if (options.singleMode === "centered" && isSingleSubjectOnly(problem)) {
+    const node = problem.contentNodes[0];
+    rects[node.id] = centeredAspectRect(problem, node, problem.contentArea);
+    return;
+  }
+
+  if (hasTargetedRelations(problem)) {
+    layoutTargetGroups(problem, problem.contentArea, rects, options);
+    return;
+  }
+
+  const mainArea = layoutCompanions(problem, problem.companionNodes, problem.contentArea, rects, options.companionPlacement ?? "left");
+  layoutContentNodesWithFlow(problem.contentNodes, mainArea, rects, options.comparisonFlow ?? "auto");
+}
+
+function layoutOverlayNodes(problem: LayoutProblem, rects: Record<string, Rect>): void {
   layoutGrid(
     problem.overlayNodes,
     { x: MARGIN, y: problem.stage.canvas.height - MARGIN - OVERLAY_H, w: problem.stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
     rects,
   );
-  return { kind, rects, reason };
 }
 
-function layoutCompanions(nodes: StageNode[], contentArea: Rect, rects: Record<string, Rect>): Rect {
+function layoutCompanions(
+  problem: LayoutProblem,
+  nodes: StageNode[],
+  contentArea: Rect,
+  rects: Record<string, Rect>,
+  placement: CompanionPlacement = "left",
+): Rect {
   if (nodes.length === 0) return contentArea;
-  const companionW = Math.floor(contentArea.w * 0.3);
-  layoutGrid(nodes, { x: contentArea.x, y: contentArea.y, w: companionW, h: contentArea.h }, rects);
+  if (placement === "top") {
+    const companionH = companionExtent(problem, nodes, contentArea, "height");
+    layoutGrid(nodes, { x: contentArea.x, y: contentArea.y, w: contentArea.w, h: companionH }, rects);
+    return {
+      x: contentArea.x,
+      y: contentArea.y + companionH + GAP,
+      w: contentArea.w,
+      h: Math.max(1, contentArea.h - companionH - GAP),
+    };
+  }
+
+  const companionW = companionExtent(problem, nodes, contentArea, "width");
+  const mainW = Math.max(1, contentArea.w - companionW - GAP);
+  const companionX = placement === "right" ? contentArea.x + mainW + GAP : contentArea.x;
+  layoutGrid(nodes, { x: companionX, y: contentArea.y, w: companionW, h: contentArea.h }, rects);
   return {
-    x: contentArea.x + companionW + GAP,
+    x: placement === "right" ? contentArea.x : contentArea.x + companionW + GAP,
     y: contentArea.y,
-    w: contentArea.w - companionW - GAP,
+    w: mainW,
     h: contentArea.h,
+  };
+}
+
+function companionExtent(problem: LayoutProblem, nodes: StageNode[], area: Rect, axis: "width" | "height"): number {
+  const requested = nodes
+    .map((node) => problem.nodes.find((item) => item.node.id === node.id)?.requested)
+    .filter((item): item is SizeRequest => Boolean(item))
+    .map((item) => (axis === "width" ? item.w : item.h))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  const available = axis === "width" ? area.w : area.h;
+  const fallback = Math.floor(available * 0.3);
+  const preferred = requested.length > 0 ? Math.max(...requested) : fallback;
+  return clamp(Math.max(fallback, preferred), 1, Math.max(1, available - GAP - 1));
+}
+
+function centeredAspectRect(problem: LayoutProblem, node: StageNode, area: Rect): Rect {
+  const request = problem.nodes.find((item) => item.node.id === node.id)?.requested ?? DEFAULT_SIZE_REQUEST;
+  const aspect = request.aspect && request.aspect > 0 ? request.aspect : request.w / request.h;
+  if (!Number.isFinite(aspect) || aspect <= 0) return area;
+  const areaAspect = area.w / area.h;
+  const w = areaAspect > aspect ? area.h * aspect : area.w;
+  const h = areaAspect > aspect ? area.h : area.w / aspect;
+  return {
+    x: area.x + (area.w - w) / 2,
+    y: area.y + (area.h - h) / 2,
+    w,
+    h,
   };
 }
 
@@ -264,16 +376,16 @@ function hasTargetedRelations(problem: LayoutProblem): boolean {
   );
 }
 
-function layoutTargetGroups(problem: LayoutProblem, area: Rect, rects: Record<string, Rect>): void {
+function layoutTargetGroups(problem: LayoutProblem, area: Rect, rects: Record<string, Rect>, options: MainLayoutOptions = {}): void {
   const groups = buildTargetGroups(problem);
   if (groups.length === 0) {
-    const mainArea = layoutCompanions(problem.companionNodes, area, rects);
-    layoutContentNodes(problem.contentNodes, mainArea, rects);
+    const mainArea = layoutCompanions(problem, problem.companionNodes, area, rects, options.companionPlacement ?? "left");
+    layoutContentNodesWithFlow(problem.contentNodes, mainArea, rects, options.comparisonFlow ?? "auto");
     return;
   }
 
   const areas = splitIntoGrid(groups.length, area);
-  groups.forEach((group, index) => layoutTargetGroup(group, areas[index], rects));
+  groups.forEach((group, index) => layoutTargetGroup(problem, group, areas[index], rects, options));
 }
 
 function buildTargetGroups(problem: LayoutProblem): TargetGroup[] {
@@ -311,10 +423,10 @@ function buildTargetGroups(problem: LayoutProblem): TargetGroup[] {
   return result;
 }
 
-function layoutTargetGroup(group: TargetGroup, area: Rect, rects: Record<string, Rect>): void {
+function layoutTargetGroup(problem: LayoutProblem, group: TargetGroup, area: Rect, rects: Record<string, Rect>, options: MainLayoutOptions): void {
   const mainNodes = [group.subject, ...group.comparisons, ...group.ungrouped].filter((node): node is StageNode => Boolean(node));
   if (group.companions.length === 0) {
-    layoutContentNodes(mainNodes, area, rects);
+    layoutContentNodesWithFlow(mainNodes, area, rects, options.comparisonFlow ?? "auto");
     return;
   }
 
@@ -323,13 +435,15 @@ function layoutTargetGroup(group: TargetGroup, area: Rect, rects: Record<string,
     return;
   }
 
-  const companionW = Math.max(1, Math.floor(area.w * 0.3));
-  const mainW = Math.max(1, area.w - companionW - GAP);
-  layoutGrid(group.companions, { x: area.x, y: area.y, w: companionW, h: area.h }, rects);
-  layoutContentNodes(mainNodes, { x: area.x + companionW + GAP, y: area.y, w: mainW, h: area.h }, rects);
+  const mainArea = layoutCompanions(problem, group.companions, area, rects, options.companionPlacement ?? "left");
+  layoutContentNodesWithFlow(mainNodes, mainArea, rects, options.comparisonFlow ?? "auto");
 }
 
 function layoutContentNodes(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
+  layoutContentNodesWithFlow(nodes, area, rects, "auto");
+}
+
+function layoutContentNodesWithFlow(nodes: StageNode[], area: Rect, rects: Record<string, Rect>, flow: ComparisonFlow): void {
   if (nodes.length === 0) return;
   if (nodes.length === 1) {
     rects[nodes[0].id] = area;
@@ -339,7 +453,12 @@ function layoutContentNodes(nodes: StageNode[], area: Rect, rects: Record<string
   const subjects = nodes.filter((node) => node.layoutRole === "subject");
   const comparisons = nodes.filter((node) => node.layoutRole === "comparison");
   if (subjects.length > 0 && comparisons.length > 0) {
-    layoutColumns([...subjects, ...comparisons, ...nodes.filter((node) => node.layoutRole !== "subject" && node.layoutRole !== "comparison")], area, rects);
+    const ordered = [...subjects, ...comparisons, ...nodes.filter((node) => node.layoutRole !== "subject" && node.layoutRole !== "comparison")];
+    if (flow === "column") {
+      layoutRows(ordered, area, rects);
+      return;
+    }
+    layoutColumns(ordered, area, rects);
     return;
   }
 

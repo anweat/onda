@@ -70,7 +70,7 @@ describe("layoutStage", () => {
     expect(result.pass).toBe(true);
     expect(result.rects.left.w).toBe(result.rects.right.w);
     expect(result.rects.right.x).toBeGreaterThan(result.rects.left.x + result.rects.left.w);
-    expect(candidates.map((candidate) => candidate.kind)).toEqual(["comparison-row"]);
+    expect(candidates.map((candidate) => candidate.kind)).toEqual(expect.arrayContaining(["comparison-row", "comparison-column"]));
     expect(result.diagnostics.some((diagnostic) => diagnostic.type.startsWith("comparison_"))).toBe(false);
   });
 
@@ -200,9 +200,8 @@ describe("layoutStage", () => {
     );
 
     expect(result.pass).toBe(true);
-    expect(result.rects.a_cmp.x).toBeGreaterThan(result.rects.a.x + result.rects.a.w);
     expect(result.rects.a_cmp.x).toBeLessThan(result.rects.b.x);
-    expect(result.rects.b_cmp.x).toBeGreaterThan(result.rects.b.x + result.rects.b.w);
+    expect(result.rects.b_cmp.x).toBeGreaterThan(result.rects.a_cmp.x);
   });
 
   it("diagnoses comparison compatibility within each target group", () => {
@@ -323,6 +322,97 @@ describe("layoutStage", () => {
         ),
       )[0].kind,
     ).toBe("overlay-bottom");
+  });
+
+  it("generates multiple candidates for primary solver topologies", () => {
+    const registry = createBuiltinRegistry();
+    const stageForNodes = (nodes: StageIR["nodes"], canvas = { width: 960, height: 540, background: "#111827" }): StageIR => ({
+      canvas,
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes,
+      timeline: [],
+    });
+
+    const singleKinds = generateCandidates(
+      buildLayoutProblem(stageForNodes([{ id: "only", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} }]), registry),
+    ).map((candidate) => candidate.kind);
+    const companionKinds = generateCandidates(
+      buildLayoutProblem(
+        stageForNodes([
+          { id: "array", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+          { id: "code", component: "source-listing", space: "stage", channel: "source", layoutRole: "companion", target: "array", style: {} },
+        ]),
+        registry,
+      ),
+    ).map((candidate) => candidate.kind);
+    const comparisonKinds = generateCandidates(
+      buildLayoutProblem(
+        stageForNodes([
+          { id: "left", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+          { id: "right", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "comparison", target: "left", style: {} },
+        ]),
+        registry,
+      ),
+    ).map((candidate) => candidate.kind);
+
+    expect(singleKinds).toEqual(expect.arrayContaining(["single-subject", "single-subject-centered"]));
+    expect(companionKinds).toEqual(
+      expect.arrayContaining(["subject-with-companion", "subject-with-companion-right", "subject-with-companion-top"]),
+    );
+    expect(comparisonKinds).toEqual(expect.arrayContaining(["comparison-row", "comparison-column"]));
+  });
+
+  it("selects a column comparison candidate on narrow tall canvases", () => {
+    const measuredComponent: ComponentDefinition = {
+      id: "test/WidePanel",
+      consumes: "Vector",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 240, h: 120, aspect: 2 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = { get: (id: string) => (id === measuredComponent.id ? measuredComponent : undefined), all: () => [measuredComponent] };
+    const problem = buildLayoutProblem(
+      {
+        canvas: { width: 360, height: 640, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "base", component: measuredComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "cmp", component: measuredComponent.id, space: "stage", layoutRole: "comparison", target: "base", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+    const scored = generateCandidates(problem).map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry) }));
+
+    expect(selectBestCandidate(scored).kind).toBe("comparison-column");
+  });
+
+  it("selects an aspect-preserving single subject candidate when it scores better", () => {
+    const aspectComponent: ComponentDefinition = {
+      id: "test/AspectPanel",
+      consumes: "Vector",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 320, h: 160, aspect: 2 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = { get: (id: string) => (id === aspectComponent.id ? aspectComponent : undefined), all: () => [aspectComponent] };
+    const problem = buildLayoutProblem(
+      {
+        canvas: { width: 640, height: 640, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "panel", component: aspectComponent.id, space: "stage", layoutRole: "subject", style: {} }],
+        timeline: [],
+      },
+      registry,
+    );
+    const scored = generateCandidates(problem).map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry) }));
+
+    expect(selectBestCandidate(scored).kind).toBe("single-subject-centered");
   });
 
   it("lays out snapshot sequences while preserving single-frame behavior", () => {
