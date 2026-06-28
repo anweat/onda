@@ -1,4 +1,5 @@
 import type { Anchor, Cell, ComponentDefinition, Drawable, Point, Rect, SizeConstraint, SizeRequest, SpaceNode } from "@onda/contracts";
+import { axisOps, projectPoint } from "./space.js";
 
 const DEFAULT_ARRAY_STYLE = {
   fill: "#38bdf8",
@@ -216,7 +217,7 @@ export const curveComponent: ComponentDefinition = {
     const points = asPoints(data);
     return {
       bbox: rect,
-      ops: [...axisOps(rect, merged, space), ...polylineOps(points, rect, merged, space, String(merged.stroke))],
+      ops: [...axisOps(space, rect, merged), ...polylineOps(points, rect, merged, space, String(merged.stroke))],
     };
   },
 };
@@ -229,13 +230,13 @@ export const trajectoryComponent: ComponentDefinition = {
   anchors(data: unknown, rect: Rect, space?: SpaceNode): Anchor[] {
     const points = asPoints(data);
     if (points.length === 0) return [];
-    const last = mapCartesianPoint(points[points.length - 1], rect, DEFAULT_PLOT_STYLE, space);
+    const last = projectPoint(space, rect, points[points.length - 1], DEFAULT_PLOT_STYLE);
     return [{ name: "latest", point: last }];
   },
   render(data: unknown, style: Record<string, unknown>, rect: Rect, space?: SpaceNode): Drawable {
     const merged: Record<string, unknown> = { ...DEFAULT_PLOT_STYLE, stroke: "#a78bfa", fill: "#f59e0b", ...style };
     const points = asPoints(data);
-    const last = points.length > 0 ? mapCartesianPoint(points[points.length - 1], rect, merged, space) : undefined;
+    const last = points.length > 0 ? projectPoint(space, rect, points[points.length - 1], merged) : undefined;
     return {
       bbox: rect,
       ops: [
@@ -267,13 +268,13 @@ export const pointComponent: ComponentDefinition = {
   verbs: ["appear", "move", "highlight"],
   anchors(data: unknown, rect: Rect, space?: SpaceNode): Anchor[] {
     const point = asPoint(data);
-    return point ? [{ name: "center", point: mapCartesianPoint(point, rect, DEFAULT_PLOT_STYLE, space) }] : [];
+    return point ? [{ name: "center", point: projectPoint(space, rect, point, DEFAULT_PLOT_STYLE) }] : [];
   },
   render(data: unknown, style: Record<string, unknown>, rect: Rect, space?: SpaceNode): Drawable {
     const merged = { ...DEFAULT_PLOT_STYLE, ...style };
     const point = asPoint(data);
     if (!point) return { bbox: rect, ops: [] };
-    const mapped = mapCartesianPoint(point, rect, merged, space);
+    const mapped = projectPoint(space, rect, point, merged);
     const size = numberStyle(merged.pointSize, 8);
     return {
       bbox: rect,
@@ -360,7 +361,7 @@ function gridColumns(value: unknown, cellCount: number): number {
 
 function polylineOps(points: Point[], rect: Rect, style: Record<string, unknown>, space: SpaceNode | undefined, stroke: string) {
   if (points.length < 2) return [];
-  const mapped = points.map((point) => mapCartesianPoint(point, rect, style, space));
+  const mapped = points.map((point) => projectPoint(space, rect, point, style));
   return mapped.slice(1).map((point, index) => ({
     op: "line" as const,
     x1: mapped[index].x,
@@ -369,42 +370,6 @@ function polylineOps(points: Point[], rect: Rect, style: Record<string, unknown>
     y2: point.y,
     stroke,
   }));
-}
-
-function axisOps(rect: Rect, style: Record<string, unknown>, space: SpaceNode | undefined) {
-  const xRange = rangeStyle(space?.config?.xRange ?? style.xRange, [-1, 1]);
-  const yRange = rangeStyle(space?.config?.yRange ?? style.yRange, [-1, 1]);
-  const ops = [];
-  if (xRange[0] <= 0 && xRange[1] >= 0) {
-    const x = mapRange(0, xRange, [rect.x, rect.x + rect.w]);
-    ops.push({ op: "line" as const, x1: x, y1: rect.y, x2: x, y2: rect.y + rect.h, stroke: String(style.axis ?? "#334155") });
-  }
-  if (yRange[0] <= 0 && yRange[1] >= 0) {
-    const y = mapRange(0, yRange, [rect.y + rect.h, rect.y]);
-    ops.push({ op: "line" as const, x1: rect.x, y1: y, x2: rect.x + rect.w, y2: y, stroke: String(style.axis ?? "#334155") });
-  }
-  return ops;
-}
-
-function mapCartesianPoint(point: Point, rect: Rect, style: Record<string, unknown>, space: SpaceNode | undefined): Point {
-  const xRange = rangeStyle(space?.config?.xRange ?? style.xRange, [-1, 1]);
-  const yRange = rangeStyle(space?.config?.yRange ?? style.yRange, [-1, 1]);
-  return {
-    x: mapRange(point.x, xRange, [rect.x, rect.x + rect.w]),
-    y: mapRange(point.y, yRange, [rect.y + rect.h, rect.y]),
-  };
-}
-
-function mapRange(value: number, from: [number, number], to: [number, number]): number {
-  const span = from[1] - from[0];
-  if (span === 0) return to[0];
-  return to[0] + ((value - from[0]) / span) * (to[1] - to[0]);
-}
-
-function rangeStyle(value: unknown, fallback: [number, number]): [number, number] {
-  if (!Array.isArray(value) || value.length !== 2) return fallback;
-  const [min, max] = value;
-  return typeof min === "number" && typeof max === "number" && Number.isFinite(min) && Number.isFinite(max) ? [min, max] : fallback;
 }
 
 function asPoint(data: unknown): Point | undefined {

@@ -9,3 +9,4 @@ export {
   trajectoryComponent,
 } from "./builtin.js";
 export { createRegistry, createBuiltinRegistry } from "./registry.js";
+export { axisOps, projectPoint, rangeStyle } from "./space.js";
