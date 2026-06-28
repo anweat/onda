@@ -1,7 +1,7 @@
 import type { LayoutResult, Manifest, SnapshotLog, StageIR, WatchConfig } from "@onda/contracts";
 import { createBuiltinRegistry } from "@onda/components";
 import { traceCode, traceEmit } from "@onda/interpreter";
-import { layoutStage } from "@onda/layout";
+import { layoutStageSequence } from "@onda/layout";
 import { compileManifest, ManifestCompileError } from "@onda/manifest";
 
 /**
@@ -123,7 +123,7 @@ export function validateGeneration(input: unknown, options: GenerationValidation
     return { ok: false, snapshots, stage, diagnostics: [...registryDiagnostics, ...channelDiagnostics] };
   }
 
-  const layouts = snapshots.map((snapshot) => layoutStage(stage, registry, snapshot));
+  const layouts = layoutStageSequence(stage, registry, snapshots);
   const layoutDiagnostics = layouts.flatMap((layout, index) =>
     layout.diagnostics.map((diagnostic): GenerationDiagnostic => ({
       source: "layout",

@@ -276,7 +276,7 @@ export interface Diagnostic {
     | "grid_cell_too_small"
     /** 🔶 R3 planned: too many subject nodes for one scene; currently no producer. */
     | "too_many_subjects"
-    /** 🔶 R3 planned: adjacent frames require macro-layout switch; currently no producer. */
+    /** ✅ R3 layout solver: adjacent frames require macro-layout switch. */
     | "layout_switch"
     /** 🔶 R3 planned: anchored node target/anchor is missing; currently no producer. */
     | "anchor_missing";

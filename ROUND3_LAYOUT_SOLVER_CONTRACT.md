@@ -77,6 +77,7 @@ function layoutStageSequence(
 - `layoutStageSequence()` 如需导出，也只作为 Onda 内部包 API 给 orchestrator/CLI 使用，不是模型可见接口。
 - `layoutStage()` 必须继续可用；没有 snapshot 或只有单帧时不要求调用序列入口。
 - `LayoutSolveState` 只携带候选 kind 和上一帧结果，不暴露评分细节为公共契约。
+- 当前实现中 `layoutStageSequence()` 已供 orchestrator/CLI 使用；相邻帧候选 kind 变化时产生 `layout_switch` warning 并进入候选评分，评分权重为 90，位于 measure 权重 80 与 overlap 权重 120 之间。
 
 ## 4. 内部数据模型
 

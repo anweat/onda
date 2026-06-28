@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDefinition, Snapshot, StageIR } from "@onda/contracts";
 import { createBuiltinRegistry } from "@onda/components";
-import { buildLayoutProblem, generateCandidates, layoutStage, scoreCandidate, selectBestCandidate } from "./layout.js";
+import { buildLayoutProblem, generateCandidates, layoutStage, layoutStageSequence, scoreCandidate, selectBestCandidate, solveLayoutProblem } from "./layout.js";
 
 describe("layoutStage", () => {
   const stage: StageIR = {
@@ -222,6 +222,19 @@ describe("layoutStage", () => {
     ).toBe("overlay-bottom");
   });
 
+  it("lays out snapshot sequences while preserving single-frame behavior", () => {
+    const registry = createBuiltinRegistry();
+    const snapshots = [
+      snapshot,
+      { ...snapshot, step: 1, scalars: { i: 2 } },
+    ];
+    const sequenced = layoutStageSequence(stage, registry, snapshots);
+    const independent = snapshots.map((item) => layoutStage(stage, registry, item));
+
+    expect(sequenced).toHaveLength(2);
+    expect(sequenced).toEqual(independent);
+  });
+
   it("builds problem nodes with registry metadata and scores candidate diagnostics", () => {
     const registry = createBuiltinRegistry();
     const problem = buildLayoutProblem(stage, registry, snapshot);
@@ -237,6 +250,25 @@ describe("layoutStage", () => {
     expect(score.total).toBeGreaterThan(0);
     expect(score.penalties).toContain("out_of_canvas");
     expect(selectBestCandidate([])).toMatchObject({ kind: "empty", rects: {} });
+  });
+
+  it("penalizes layout candidate switches when previous solve state is supplied", () => {
+    const registry = createBuiltinRegistry();
+    const currentKind = generateCandidates(buildLayoutProblem(stage, registry, snapshot))[0].kind;
+    const previousResult = layoutStage(stage, registry, snapshot);
+    const switchedProblem = buildLayoutProblem(stage, registry, snapshot, { candidateKind: "multi-subject-grid", result: previousResult });
+    const stableProblem = buildLayoutProblem(stage, registry, snapshot, { candidateKind: currentKind, result: previousResult });
+    const candidate = generateCandidates(switchedProblem)[0];
+
+    const switchedScore = scoreCandidate(switchedProblem, candidate, registry, snapshot);
+    const stableScore = scoreCandidate(stableProblem, candidate, registry, snapshot);
+    const solved = solveLayoutProblem(switchedProblem, registry, snapshot);
+
+    expect(candidate.kind).toBe(currentKind);
+    expect(switchedScore.penalties).toContain("layout_switch");
+    expect(stableScore.penalties).not.toContain("layout_switch");
+    expect(switchedScore.total).toBeGreaterThan(stableScore.total);
+    expect(solved.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "layout_switch" })]));
   });
 
   it("uses measure requests for scoring while defaulting unmeasured components", () => {

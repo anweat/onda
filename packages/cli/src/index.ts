@@ -7,7 +7,7 @@ import type { LayoutResult, Manifest, RenderResult, SnapshotLog, StageIR, WatchC
 import { trace, traceCode, type RWOp } from "@onda/interpreter";
 import { compileManifest } from "@onda/manifest";
 import { createBuiltinRegistry } from "@onda/components";
-import { layoutStage } from "@onda/layout";
+import { layoutStageSequence } from "@onda/layout";
 import { renderLottie, renderPngFrames } from "@onda/renderer";
 import { generateProgram, renderValidatedGeneration, type GenerateProgramResult, type OndaLlmClient } from "@onda/orchestrator";
 import { createClaudeOndaClient } from "@onda/llm-claude";
@@ -50,7 +50,7 @@ export async function runPipeline(inputDir: string, outDir: string, options: Run
 
   const registry = createBuiltinRegistry();
   const stage = compileManifest(manifest);
-  const layouts = snapshots.map((snapshot) => layoutStage(stage, registry, snapshot));
+  const layouts = layoutStageSequence(stage, registry, snapshots);
   const layout = layouts[0];
   const render = renderLottie(snapshots, stage, layouts, registry);
   const frameRate = options.frameRate ?? 12;

@@ -1,4 +1,4 @@
-import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, SizeRequest, Snapshot, StageIR, StageNode } from "@onda/contracts";
+import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, SizeRequest, Snapshot, SnapshotLog, StageIR, StageNode } from "@onda/contracts";
 
 const MARGIN = 32;
 const GAP = 24;
@@ -8,6 +8,7 @@ const DEFAULT_SIZE_REQUEST: SizeRequest = { w: 1, h: 1 };
 const COMPARISON_MAX_COMPARISONS = 3;
 const COMPARISON_AREA_RATIO_LIMIT = 2.25;
 const COMPARISON_ASPECT_RATIO_LIMIT = 1.5;
+const LAYOUT_SWITCH_PENALTY = 90;
 
 export interface LayoutSolveState {
   candidateKind: string;
@@ -53,6 +54,15 @@ export interface ScoredLayoutCandidate {
 
 export function layoutStage(stage: StageIR, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
   return solveLayoutProblem(buildLayoutProblem(stage, registry, snapshot), registry, snapshot);
+}
+
+export function layoutStageSequence(stage: StageIR, registry: ComponentRegistry, snapshots: SnapshotLog): LayoutResult[] {
+  let previous: LayoutSolveState | undefined;
+  return snapshots.map((snapshot) => {
+    const solved = solveLayoutProblemWithState(buildLayoutProblem(stage, registry, snapshot, previous), registry, snapshot);
+    previous = solved.state;
+    return solved.result;
+  });
 }
 
 export function buildLayoutProblem(
@@ -101,13 +111,20 @@ export function scoreCandidate(
   _snapshot?: Snapshot,
 ): CandidateScore {
   const diagnostics: Diagnostic[] = [];
+  const switchPenalty = diagnoseLayoutSwitch(problem, candidate.kind, Object.keys(candidate.rects), diagnostics);
   const comparisonPenalty = diagnoseComparison(problem, candidate.rects, diagnostics);
   const measurePenalty = diagnoseMeasure(problem, candidate.rects, diagnostics);
   const overlapPenalty = diagnoseOverlaps(problem.stage, candidate.rects, diagnostics);
   const overflowPenalty = diagnoseOutOfCanvas(problem.stage, candidate.rects, diagnostics);
   const hardViolations = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   return {
-    total: 1000 * hardViolations + 200 * overflowPenalty + 120 * overlapPenalty + 80 * measurePenalty + 60 * comparisonPenalty,
+    total:
+      1000 * hardViolations +
+      200 * overflowPenalty +
+      120 * overlapPenalty +
+      LAYOUT_SWITCH_PENALTY * switchPenalty +
+      80 * measurePenalty +
+      60 * comparisonPenalty,
     penalties: diagnostics.map((diagnostic) => diagnostic.type),
     diagnostics,
   };
@@ -119,8 +136,17 @@ export function selectBestCandidate(scored: ScoredLayoutCandidate[]): LayoutCand
 }
 
 export function solveLayoutProblem(problem: LayoutProblem, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
+  return solveLayoutProblemWithState(problem, registry, snapshot).result;
+}
+
+function solveLayoutProblemWithState(
+  problem: LayoutProblem,
+  registry: ComponentRegistry,
+  snapshot?: Snapshot,
+): { result: LayoutResult; state: LayoutSolveState } {
   const candidates = generateCandidates(problem);
   const selected = selectBestCandidate(candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) })));
+  const selectedElements = Object.keys(selected.rects);
   const rects: Record<string, Rect> = { ...selected.rects };
   const diagnostics: Diagnostic[] = [];
 
@@ -128,16 +154,19 @@ export function solveLayoutProblem(problem: LayoutProblem, registry: ComponentRe
     rects[node.id] = placeAnchoredNode(node, problem.stage, registry, rects, snapshot, diagnostics);
   }
 
+  // scoreCandidate uses the same diagnoser for candidate ranking; this pass records only the selected layout's public diagnostic.
+  void diagnoseLayoutSwitch(problem, selected.kind, selectedElements, diagnostics);
   void diagnoseComparison(problem, rects, diagnostics);
   void diagnoseMeasure(problem, rects, diagnostics);
   void diagnoseOverlaps(problem.stage, rects, diagnostics);
   void diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
 
-  return {
+  const result = {
     pass: diagnostics.every((diagnostic) => diagnostic.severity !== "error"),
     rects,
     diagnostics,
   };
+  return { result, state: { candidateKind: selected.kind, result } };
 }
 
 function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, snapshot: Snapshot | undefined, contentArea: Rect): LayoutProblemNode {
@@ -265,6 +294,17 @@ function placeAnchoredNode(
   }
 
   return placeAtPoint(anchor.point, stage);
+}
+
+function diagnoseLayoutSwitch(problem: LayoutProblem, candidateKind: string, elements: string[], diagnostics: Diagnostic[]): number {
+  if (!problem.previous || problem.previous.candidateKind === candidateKind) return 0;
+  diagnostics.push({
+    type: "layout_switch",
+    severity: "warning",
+    elements,
+    suggestions: ["保持相邻快照的宏观布局类型稳定", "将布局角色变化拆到明确的 beat 边界"],
+  });
+  return 1;
 }
 
 function diagnoseComparison(problem: LayoutProblem, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {
