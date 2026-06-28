@@ -112,11 +112,16 @@ export function buildLayoutProblem(
   const contentNodes = stage.nodes.filter(
     (node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation" && node.layoutRole !== "overlay" && node.layoutRole !== "companion",
   );
-  const overlayH = measureOverlayHeight(stage, registry, snapshot, overlayNodes);
-  const contentH = Math.max(1, stage.canvas.height - MARGIN * 2 - (overlayNodes.length > 0 ? overlayH + GAP : 0));
-  const contentW = Math.max(1, stage.canvas.width - MARGIN * 2);
-  const contentArea = { x: MARGIN, y: MARGIN, w: contentW, h: contentH };
-  const overlayArea = { x: MARGIN, y: stage.canvas.height - MARGIN - overlayH, w: contentW, h: overlayH };
+  const horizontal = innerAxis(stage.canvas.width);
+  const vertical = innerAxis(stage.canvas.height, overlayNodes.length > 0 ? OVERLAY_H + GAP + 1 : 1);
+  const overlayH = Math.min(
+    measureOverlayHeight(stage, registry, snapshot, overlayNodes, horizontal.size, vertical.size),
+    Math.max(1, vertical.size - (contentNodes.length > 0 ? 1 : 0)),
+  );
+  const overlayGap = overlayNodes.length > 0 ? Math.min(GAP, Math.max(0, vertical.size - overlayH - 1)) : 0;
+  const contentH = Math.max(1, vertical.size - (overlayNodes.length > 0 ? overlayH + overlayGap : 0));
+  const contentArea = { x: horizontal.start, y: vertical.start, w: horizontal.size, h: contentH };
+  const overlayArea = { x: horizontal.start, y: vertical.start + contentH + overlayGap, w: horizontal.size, h: overlayH };
   return {
     stage,
     canvas: { x: 0, y: 0, w: stage.canvas.width, h: stage.canvas.height },
@@ -238,10 +243,16 @@ function solveLayoutProblemWithState(
   return { result, state: { candidateKind: selected.kind, result, anchoredDirections: anchored.directions } };
 }
 
-function measureOverlayHeight(stage: StageIR, registry: ComponentRegistry, snapshot: Snapshot | undefined, overlayNodes: StageNode[]): number {
+function measureOverlayHeight(
+  stage: StageIR,
+  registry: ComponentRegistry,
+  snapshot: Snapshot | undefined,
+  overlayNodes: StageNode[],
+  maxW = Math.max(1, stage.canvas.width - MARGIN * 2),
+  availableH = stage.canvas.height,
+): number {
   if (overlayNodes.length === 0) return 0;
-  const maxW = Math.max(1, stage.canvas.width - MARGIN * 2);
-  const maxH = Math.max(1, Math.floor(stage.canvas.height * 0.45));
+  const maxH = Math.max(1, Math.min(Math.floor(stage.canvas.height * 0.45), availableH));
   const requestedHeights = overlayNodes
     .map((node) => registry.get(node.component)?.measure?.(readNodeData(node, snapshot), { maxW, maxH }))
     .map((request) => normalizeSizeRequest(request).h)
@@ -888,6 +899,12 @@ function ratio(values: number[]): number {
 
 function positiveFinite(value: number, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function innerAxis(canvasSize: number, minUsefulSize = 1): { start: number; size: number } {
+  const preferredSize = canvasSize - MARGIN * 2;
+  if (preferredSize >= minUsefulSize) return { start: MARGIN, size: preferredSize };
+  return { start: 0, size: Math.max(1, canvasSize) };
 }
 
 function overlapArea(a: Rect, b: Rect): number {

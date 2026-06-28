@@ -1061,6 +1061,24 @@ describe("layoutStage", () => {
     expect(result.rects.ptr.y + result.rects.ptr.h).toBeLessThanOrEqual(80);
   });
 
+  it("uses the full canvas width when preferred horizontal margins would erase content", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 48, height: 96, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "array", component: "trace/Array1D", space: "stage", channel: "arr", layoutRole: "subject", style: {} }],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+      snapshot,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+    expect(result.rects.array.x).toBe(0);
+    expect(result.rects.array.w).toBe(48);
+  });
+
   it("clamps oversized overlay requests while leaving a valid content band", () => {
     const subjectComponent: ComponentDefinition = {
       id: "test/TinySubject",
@@ -1101,6 +1119,49 @@ describe("layoutStage", () => {
     expect(result.rects.overlay.h).toBeLessThanOrEqual(72);
     expect(result.rects.subject.h).toBeGreaterThan(0);
     expect(result.rects.subject.y + result.rects.subject.h).toBeLessThanOrEqual(result.rects.overlay.y);
+  });
+
+  it("keeps oversized overlays below content on very short canvases", () => {
+    const subjectComponent: ComponentDefinition = {
+      id: "test/ShortSubject",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 20, h: 20 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const overlayComponent: ComponentDefinition = {
+      id: "test/ShortOverlay",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 100, h: 200 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === subjectComponent.id ? subjectComponent : id === overlayComponent.id ? overlayComponent : undefined),
+      all: () => [subjectComponent, overlayComponent],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 100, height: 100, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "overlay", component: overlayComponent.id, space: "stage", layoutRole: "overlay", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("overlap");
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+    expect(result.rects.subject.y + result.rects.subject.h).toBeLessThanOrEqual(result.rects.overlay.y);
+    expect(result.rects.overlay.y + result.rects.overlay.h).toBeLessThanOrEqual(100);
   });
 });
 
