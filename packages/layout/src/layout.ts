@@ -21,6 +21,7 @@ export interface LayoutProblem {
   stage: StageIR;
   canvas: Rect;
   contentArea: Rect;
+  overlayArea: Rect;
   nodes: LayoutProblemNode[];
   contentNodes: StageNode[];
   companionNodes: StageNode[];
@@ -111,12 +112,15 @@ export function buildLayoutProblem(
   const contentNodes = stage.nodes.filter(
     (node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation" && node.layoutRole !== "overlay" && node.layoutRole !== "companion",
   );
-  const contentH = stage.canvas.height - MARGIN * 2 - (overlayNodes.length > 0 ? OVERLAY_H + GAP : 0);
+  const overlayH = measureOverlayHeight(stage, registry, snapshot, overlayNodes);
+  const contentH = stage.canvas.height - MARGIN * 2 - (overlayNodes.length > 0 ? overlayH + GAP : 0);
   const contentArea = { x: MARGIN, y: MARGIN, w: stage.canvas.width - MARGIN * 2, h: contentH };
+  const overlayArea = { x: MARGIN, y: stage.canvas.height - MARGIN - overlayH, w: stage.canvas.width - MARGIN * 2, h: overlayH };
   return {
     stage,
     canvas: { x: 0, y: 0, w: stage.canvas.width, h: stage.canvas.height },
     contentArea,
+    overlayArea,
     nodes: stage.nodes.map((node) => buildLayoutProblemNode(node, registry, snapshot, contentArea)),
     contentNodes,
     companionNodes,
@@ -231,6 +235,18 @@ function solveLayoutProblemWithState(
   return { result, state: { candidateKind: selected.kind, result, anchoredDirections: anchored.directions } };
 }
 
+function measureOverlayHeight(stage: StageIR, registry: ComponentRegistry, snapshot: Snapshot | undefined, overlayNodes: StageNode[]): number {
+  if (overlayNodes.length === 0) return 0;
+  const maxW = Math.max(1, stage.canvas.width - MARGIN * 2);
+  const maxH = Math.max(1, Math.floor(stage.canvas.height * 0.45));
+  const requestedHeights = overlayNodes
+    .map((node) => registry.get(node.component)?.measure?.(readNodeData(node, snapshot), { maxW, maxH }))
+    .map((request) => normalizeSizeRequest(request).h)
+    .filter((height) => Number.isFinite(height) && height > 0);
+  const requested = requestedHeights.length > 0 ? Math.max(...requestedHeights) : OVERLAY_H;
+  return clamp(Math.max(OVERLAY_H, requested), 1, maxH);
+}
+
 function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, snapshot: Snapshot | undefined, contentArea: Rect): LayoutProblemNode {
   const component = registry.get(node.component);
   const hasMeasure = Boolean(component?.measure);
@@ -320,11 +336,7 @@ function layoutMain(problem: LayoutProblem, rects: Record<string, Rect>, options
 }
 
 function layoutOverlayNodes(problem: LayoutProblem, rects: Record<string, Rect>): void {
-  layoutGrid(
-    problem.overlayNodes,
-    { x: MARGIN, y: problem.stage.canvas.height - MARGIN - OVERLAY_H, w: problem.stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
-    rects,
-  );
+  layoutGrid(problem.overlayNodes, problem.overlayArea, rects);
 }
 
 function layoutCompanions(

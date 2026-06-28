@@ -806,6 +806,47 @@ describe("layoutStage", () => {
     );
   });
 
+  it("allocates overlay height from component measure requests", () => {
+    const subjectComponent: ComponentDefinition = {
+      id: "test/SubjectForOverlay",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 240, h: 160 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const overlayComponent: ComponentDefinition = {
+      id: "test/TallOverlay",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 480, h: 180 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === subjectComponent.id ? subjectComponent : id === overlayComponent.id ? overlayComponent : undefined),
+      all: () => [subjectComponent, overlayComponent],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "narration", component: overlayComponent.id, space: "stage", layoutRole: "overlay", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.narration.h).toBeGreaterThanOrEqual(180);
+    expect(result.rects.subject.y + result.rects.subject.h + 24).toBeLessThanOrEqual(result.rects.narration.y);
+  });
+
   it("falls back near the target when an anchor is missing", () => {
     const result = layoutStage(
       {
