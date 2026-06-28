@@ -251,6 +251,46 @@ describe("renderPngFrames", () => {
     expect(pointerXs).toEqual([20, 70, 120]);
   });
 
+  it("cuts macro layout jumps instead of interpolating through them", () => {
+    const pointerRecorder: ComponentDefinition = {
+      id: "trace/Pointer",
+      consumes: "number",
+      defaultStyle: {},
+      verbs: ["move"],
+      anchors: () => [],
+      render: (_data, _style, rect) => ({
+        bbox: rect,
+        ops: [{ op: "rect", x: rect.x, y: rect.y, w: rect.w, h: rect.h, fill: "#ffffff" }],
+      }),
+    };
+    const registry = {
+      get(id: string) {
+        return id === "trace/Pointer" ? pointerRecorder : undefined;
+      },
+      all: () => [pointerRecorder],
+    };
+    const snapshots: SnapshotLog = [
+      { step: 0, line: 1, scope: "s", cells: {}, scalars: { i: 0 }, events: [] },
+      { step: 1, line: 2, scope: "s", cells: {}, scalars: { i: 1 }, events: [] },
+    ];
+    const stage: StageIR = {
+      canvas: { width: 320, height: 180, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [{ id: "ptr_i", component: "trace/Pointer", space: "stage", channel: "i", layoutRole: "indicator", style: {} }],
+      timeline: [],
+    };
+    const layouts: LayoutResult[] = [
+      { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+      { pass: true, rects: { ptr_i: { x: 280, y: 140, w: 20, h: 20 } }, diagnostics: [] },
+    ];
+
+    const frames = planCanvasFrames(snapshots, stage, layouts, registry, { interpolationFrames: 2 });
+    const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
+
+    expect(frames).toHaveLength(2);
+    expect(pointerXs).toEqual([20, 280]);
+  });
+
   it("keeps beat interpolation linear while visual easing is non-linear", () => {
     const frames = planPointerFrames({ interpolationFrames: 1 });
     const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
