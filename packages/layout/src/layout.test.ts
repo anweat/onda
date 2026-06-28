@@ -81,6 +81,27 @@ describe("layoutStage", () => {
     expect(result.rects.a.w).toBeLessThan(960 - 64);
   });
 
+  it("does not produce negative grid sizes on very small canvases", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 120, height: 120, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: Array.from({ length: 12 }, (_, index) => ({
+          id: `n${index}`,
+          component: "trace/Array1D",
+          space: "stage",
+          channel: `c${index}`,
+          layoutRole: "subject" as const,
+          style: {},
+        })),
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+    );
+
+    expect(Object.values(result.rects).every((rect) => rect.w > 0 && rect.h > 0)).toBe(true);
+  });
+
   it("uses component measure requests to report dense layouts", () => {
     let measured = false;
     const largeComponent: ComponentDefinition = {
@@ -138,5 +159,32 @@ describe("layoutStage", () => {
     expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "annotation_far", elements: ["ptr", "array"] })]));
     expect(result.rects.ptr.x).toBeGreaterThan(result.rects.array.x);
     expect(result.rects.ptr.y).toBeGreaterThanOrEqual(32);
+  });
+
+  it("falls back away from the fixed top-left corner when an anchored target is missing", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          {
+            id: "ptr",
+            component: "trace/Pointer",
+            space: "stage",
+            channel: "i",
+            layoutRole: "indicator",
+            anchorTo: { node: "missing", anchor: "default" },
+            style: {},
+          },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+      snapshot,
+    );
+
+    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "annotation_far", elements: ["ptr"] })]));
+    expect(result.rects.ptr).not.toMatchObject({ x: 32, y: 32 });
+    expect(result.rects.ptr.x).toBeGreaterThan(800);
   });
 });

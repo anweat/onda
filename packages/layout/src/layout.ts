@@ -78,7 +78,7 @@ function layoutContentNodes(nodes: StageNode[], area: Rect, rects: Record<string
 }
 
 function layoutColumns(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
-  const cellW = (area.w - GAP * (nodes.length - 1)) / nodes.length;
+  const cellW = Math.max(1, (area.w - GAP * (nodes.length - 1)) / nodes.length);
   nodes.forEach((node, index) => {
     rects[node.id] = {
       x: area.x + index * (cellW + GAP),
@@ -93,8 +93,8 @@ function layoutGrid(nodes: StageNode[], area: Rect, rects: Record<string, Rect>)
   if (nodes.length === 0) return;
   const columns = Math.ceil(Math.sqrt(nodes.length));
   const rows = Math.ceil(nodes.length / columns);
-  const cellW = (area.w - GAP * (columns - 1)) / columns;
-  const cellH = (area.h - GAP * (rows - 1)) / rows;
+  const cellW = Math.max(1, (area.w - GAP * (columns - 1)) / columns);
+  const cellH = Math.max(1, (area.h - GAP * (rows - 1)) / rows);
   nodes.forEach((node, index) => {
     const col = index % columns;
     const row = Math.floor(index / columns);
