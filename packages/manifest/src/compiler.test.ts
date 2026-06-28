@@ -32,6 +32,8 @@ describe("compileManifest", () => {
         anchorTo: { node: "array", anchor: "element_0" },
       },
     ]);
+    expect(stage.nodes[0]).not.toHaveProperty("target");
+    expect(stage.nodes[3]).not.toHaveProperty("target");
     expect(stage.timeline).toEqual([
       { beatStart: 0, trigger: { kind: "at", beat: 0 }, actions: [{ verb: "appear", target: "array" }] },
     ]);

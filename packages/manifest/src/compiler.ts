@@ -100,6 +100,7 @@ function parseChannel(bind: string): string {
 
 interface ParsedRole {
   layoutRole: LayoutRole;
+  /** Raw role reference used for validation; only companion/comparison emit StageNode.target. */
   target?: string;
   anchorTo?: { node: string; anchor: string };
 }
