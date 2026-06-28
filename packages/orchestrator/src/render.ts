@@ -31,7 +31,7 @@ export function renderValidatedGeneration(
   options: GenerationRenderOptions = {},
 ): Extract<GenerationRenderResult, { ok: true }> {
   const registry = createBuiltinRegistry();
-  const render = renderLottie(validation.snapshots, validation.stage, validation.layouts[0], registry);
+  const render = renderLottie(validation.snapshots, validation.stage, validation.layouts, registry);
   const pngFrames = renderPngFrames(validation.snapshots, validation.stage, validation.layouts, registry, options);
 
   return {

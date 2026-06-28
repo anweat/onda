@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LayoutResult, SnapshotLog, StageIR } from "@onda/contracts";
+import type { ComponentDefinition, LayoutResult, Rect, SnapshotLog, StageIR } from "@onda/contracts";
 import { createBuiltinRegistry } from "@onda/components";
 import { renderLottie } from "./lottie.js";
 
@@ -36,11 +36,80 @@ describe("renderLottie", () => {
     };
 
     const result = renderLottie(snapshots, stage, layout, createBuiltinRegistry());
-    const lottie = result.lottie as { layers: Array<{ nm: string; ks: { p: { k: Array<{ s: number[] }> } } }> };
+    const lottie = result.lottie as { layers: Array<{ nm: string; ks: { p: { k: Array<{ s: number[] }> } }; shapes: Array<{ s?: { k: unknown } }> }> };
     const c0 = lottie.layers.find((layer) => layer.nm === "c0")!;
+    const params = result.keyframeParams as { rectTracks: Record<string, Array<{ w: number; h: number }>> };
 
-    expect(lottie.layers.map((layer) => layer.nm).sort()).toEqual(["c0", "c1"]);
+    expect(lottie.layers.filter((layer) => layer.nm === "c0" || layer.nm === "c1").map((layer) => layer.nm).sort()).toEqual(["c0", "c1"]);
     expect(c0.ks.p.k).toHaveLength(2);
     expect(c0.ks.p.k[0].s[0]).not.toBe(c0.ks.p.k[1].s[0]);
+    expect(params.rectTracks.c0[0].w).not.toBe(36);
+    expect(params.rectTracks.c0[0].h).not.toBe(80);
+  });
+
+  it("uses the matching layout for each snapshot", () => {
+    const renderedRects: Rect[] = [];
+    const recorder: ComponentDefinition = {
+      id: "test/RectRecorder",
+      consumes: "Cell[]",
+      defaultStyle: {},
+      verbs: ["move"],
+      anchors: () => [],
+      render: (_data, _style, rect) => {
+        renderedRects.push(rect);
+        return { bbox: rect, ops: [{ op: "rect", x: rect.x, y: rect.y, w: 20, h: 10, fill: "#ffffff", cellId: "c0" }] };
+      },
+    };
+    const registry = { get: (id: string) => (id === recorder.id ? recorder : undefined), all: () => [recorder] };
+    const snapshots: SnapshotLog = [
+      { step: 0, line: 1, scope: "s", cells: { arr: [{ id: "c0", v: 1 }] }, scalars: {}, events: [] },
+      { step: 1, line: 2, scope: "s", cells: { arr: [{ id: "c0", v: 1 }] }, scalars: {}, events: [] },
+    ];
+    const stage: StageIR = {
+      canvas: { width: 320, height: 180, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [{ id: "array", component: recorder.id, space: "stage", channel: "arr", layoutRole: "subject", style: {} }],
+      timeline: [],
+    };
+    const layouts: LayoutResult[] = [
+      { pass: true, rects: { array: { x: 10, y: 20, w: 100, h: 40 } }, diagnostics: [] },
+      { pass: true, rects: { array: { x: 110, y: 20, w: 100, h: 40 } }, diagnostics: [] },
+    ];
+
+    const result = renderLottie(snapshots, stage, layouts, registry);
+    const params = result.keyframeParams as { rectTracks: Record<string, Array<{ x: number }>> };
+
+    expect(renderedRects.map((rect) => rect.x)).toEqual([10, 110]);
+    expect(params.rectTracks.c0.map((frame) => frame.x)).toEqual([10, 110]);
+  });
+
+  it("emits text tracks for cell labels and narrator timeline text", () => {
+    const snapshots: SnapshotLog = [
+      { step: 0, line: 1, scope: "s", cells: { arr: [{ id: "c0", v: 3 }] }, scalars: {}, events: [] },
+      { step: 1, line: 2, scope: "s", cells: { arr: [{ id: "c0", v: 3 }] }, scalars: {}, events: [] },
+    ];
+    const stage: StageIR = {
+      canvas: { width: 320, height: 180, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      clock: { durationBeats: 1 },
+      nodes: [
+        { id: "array", component: "trace/Array1D", space: "stage", channel: "arr", layoutRole: "subject", style: {} },
+        { id: "guide", component: "narrator", space: "stage", layoutRole: "overlay", style: {} },
+      ],
+      timeline: [{ beatStart: 1, trigger: { kind: "at", beat: 1 }, actions: [{ verb: "say", target: "guide", args: { text: "Done." } }] }],
+    };
+    const layouts: LayoutResult[] = [
+      { pass: true, rects: { array: { x: 10, y: 20, w: 160, h: 80 }, guide: { x: 10, y: 120, w: 300, h: 40 } }, diagnostics: [] },
+      { pass: true, rects: { array: { x: 10, y: 20, w: 160, h: 80 }, guide: { x: 10, y: 120, w: 300, h: 40 } }, diagnostics: [] },
+    ];
+
+    const result = renderLottie(snapshots, stage, layouts, createBuiltinRegistry());
+    const lottie = result.lottie as { layers: Array<{ ty: number; nm: string }> };
+    const params = result.keyframeParams as { textTracks: Record<string, Array<{ text: string }>> };
+    const textValues = Object.values(params.textTracks).flatMap((track) => track.map((frame) => frame.text));
+
+    expect(lottie.layers.some((layer) => layer.ty === 5)).toBe(true);
+    expect(textValues).toContain("3");
+    expect(textValues).toContain("Done.");
   });
 });

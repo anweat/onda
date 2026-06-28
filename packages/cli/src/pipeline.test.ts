@@ -24,10 +24,13 @@ describe("runPipeline", () => {
     const renderResult = JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as {
       mp4?: string;
     };
+    const layoutResults = JSON.parse(await readFile(path.join(output, "layout_results.json"), "utf8")) as unknown[];
 
     expect(result.snapshots.length).toBeGreaterThan(1);
     expect(result.layout.pass).toBe(true);
-    expect(lottie.layers.map((layer) => layer.nm).sort()).toEqual(["c0", "c1", "c2"]);
+    expect(result.layouts).toHaveLength(result.snapshots.length);
+    expect(layoutResults).toHaveLength(result.snapshots.length);
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["c0", "c1", "c2", "c0:text"]));
     expect(renderResult.mp4).toBeUndefined();
   });
 
@@ -47,14 +50,17 @@ describe("runPipeline", () => {
     const result = await generatePipeline("讲冒泡排序", output, client, { maxRetries: 0 });
     const attempts = JSON.parse(await readFile(path.join(output, "generation_attempts.json"), "utf8")) as { ok: boolean };
     const layout = JSON.parse(await readFile(path.join(output, "layout_result.json"), "utf8")) as { pass: boolean };
+    const layouts = JSON.parse(await readFile(path.join(output, "layout_results.json"), "utf8")) as unknown[];
     const renderResult = JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as {
       mp4?: string;
       keyframeParams?: unknown;
     };
 
     expect(result.pipeline.snapshots.length).toBeGreaterThan(1);
+    expect(result.pipeline.layouts).toHaveLength(result.pipeline.snapshots.length);
     expect(attempts.ok).toBe(true);
     expect(layout.pass).toBe(true);
+    expect(layouts).toHaveLength(result.pipeline.snapshots.length);
     expect(await readFile(path.join(output, "algorithm.js"), "utf8")).toContain("bubbleSort");
     expect(renderResult.mp4).toBeUndefined();
     expect(renderResult.keyframeParams).toBeDefined();

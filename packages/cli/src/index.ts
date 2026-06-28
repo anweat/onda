@@ -17,6 +17,7 @@ export interface PipelineResult {
   snapshots: SnapshotLog;
   stage: StageIR;
   layout: LayoutResult;
+  layouts: LayoutResult[];
   render: RenderResult;
 }
 
@@ -51,7 +52,7 @@ export async function runPipeline(inputDir: string, outDir: string, options: Run
   const stage = compileManifest(manifest);
   const layouts = snapshots.map((snapshot) => layoutStage(stage, registry, snapshot));
   const layout = layouts[0];
-  const render = renderLottie(snapshots, stage, layout, registry);
+  const render = renderLottie(snapshots, stage, layouts, registry);
   const frameRate = options.frameRate ?? 12;
   const interpolationFrames = options.interpolationFrames ?? 4;
   const pngFrames = renderPngFrames(snapshots, stage, layouts, registry, { interpolationFrames });
@@ -65,6 +66,7 @@ export async function runPipeline(inputDir: string, outDir: string, options: Run
     writeJson(path.join(outDir, "snapshot_log.json"), snapshots),
     writeJson(path.join(outDir, "stage_ir.json"), stage),
     writeJson(path.join(outDir, "layout_result.json"), layout),
+    writeJson(path.join(outDir, "layout_results.json"), layouts),
     writeJson(path.join(outDir, "animation.lottie.json"), render.lottie),
     writeJson(path.join(outDir, "render_result.json"), {
       frameCount: render.frameCount,
@@ -78,7 +80,7 @@ export async function runPipeline(inputDir: string, outDir: string, options: Run
     }),
   ]);
 
-  return { snapshots, stage, layout, render };
+  return { snapshots, stage, layout, layouts, render };
 }
 
 export async function generatePipeline(
@@ -125,6 +127,7 @@ export async function generatePipeline(
     writeJson(path.join(outDir, "snapshot_log.json"), generation.validation.snapshots),
     writeJson(path.join(outDir, "stage_ir.json"), generation.validation.stage),
     writeJson(path.join(outDir, "layout_result.json"), generation.validation.layouts[0]),
+    writeJson(path.join(outDir, "layout_results.json"), generation.validation.layouts),
     writeJson(path.join(outDir, "animation.lottie.json"), rendered.render.lottie),
     writeJson(path.join(outDir, "generation_attempts.json"), {
       ok: true,
@@ -149,6 +152,7 @@ export async function generatePipeline(
     snapshots: generation.validation.snapshots,
     stage: generation.validation.stage,
     layout: generation.validation.layouts[0],
+    layouts: generation.validation.layouts,
     render: rendered.render,
   };
   return { generation, pipeline };
