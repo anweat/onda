@@ -113,9 +113,10 @@ export function buildLayoutProblem(
     (node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation" && node.layoutRole !== "overlay" && node.layoutRole !== "companion",
   );
   const overlayH = measureOverlayHeight(stage, registry, snapshot, overlayNodes);
-  const contentH = stage.canvas.height - MARGIN * 2 - (overlayNodes.length > 0 ? overlayH + GAP : 0);
-  const contentArea = { x: MARGIN, y: MARGIN, w: stage.canvas.width - MARGIN * 2, h: contentH };
-  const overlayArea = { x: MARGIN, y: stage.canvas.height - MARGIN - overlayH, w: stage.canvas.width - MARGIN * 2, h: overlayH };
+  const contentH = Math.max(1, stage.canvas.height - MARGIN * 2 - (overlayNodes.length > 0 ? overlayH + GAP : 0));
+  const contentW = Math.max(1, stage.canvas.width - MARGIN * 2);
+  const contentArea = { x: MARGIN, y: MARGIN, w: contentW, h: contentH };
+  const overlayArea = { x: MARGIN, y: stage.canvas.height - MARGIN - overlayH, w: contentW, h: overlayH };
   return {
     stage,
     canvas: { x: 0, y: 0, w: stage.canvas.width, h: stage.canvas.height },
@@ -950,22 +951,28 @@ function scoreAnchoredRect(
 }
 
 function clampRectToCanvas(rect: Rect, stage: StageIR): Rect {
-  const maxX = Math.max(MARGIN, stage.canvas.width - MARGIN - rect.w);
-  const maxY = Math.max(MARGIN, stage.canvas.height - MARGIN - rect.h);
   return {
     ...rect,
-    x: clamp(rect.x, MARGIN, maxX),
-    y: clamp(rect.y, MARGIN, maxY),
+    x: clampRectAxis(rect.x, rect.w, stage.canvas.width),
+    y: clampRectAxis(rect.y, rect.h, stage.canvas.height),
   };
 }
 
 function fallbackAnchoredRect(stage: StageIR): Rect {
-  return {
+  return clampRectToCanvas({
     x: stage.canvas.width - MARGIN - POINTER.w,
     y: MARGIN,
     w: POINTER.w,
     h: POINTER.h,
-  };
+  }, stage);
+}
+
+function clampRectAxis(value: number, size: number, canvasSize: number): number {
+  if (size >= canvasSize) return 0;
+  const preferredMin = MARGIN;
+  const preferredMax = canvasSize - MARGIN - size;
+  if (preferredMax >= preferredMin) return clamp(value, preferredMin, preferredMax);
+  return clamp(value, 0, canvasSize - size);
 }
 
 function scalarAnchor(node: StageNode, snapshot: Snapshot | undefined): string {

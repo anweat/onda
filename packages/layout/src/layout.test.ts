@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ComponentDefinition, Snapshot, StageIR } from "@onda/contracts";
+import type { ComponentDefinition, Rect, Snapshot, StageIR } from "@onda/contracts";
 import { createBuiltinRegistry } from "@onda/components";
 import { buildLayoutProblem, generateCandidates, layoutStage, layoutStageSequence, scoreCandidate, selectBestCandidate, solveLayoutProblem } from "./layout.js";
 
@@ -964,4 +964,148 @@ describe("layoutStage", () => {
     expect(result.pass).toBe(true);
     expect(overlapW === 0 || overlapH === 0).toBe(true);
   });
+
+  it("adapts a mixed model scene with grouped, ungrouped, anchored, and overlay content", () => {
+    const registry = createBuiltinRegistry();
+    const stage: StageIR = {
+      canvas: { width: 1280, height: 720, background: "#111827" },
+      spaces: [
+        { id: "stage", adapter: "pixel" },
+        { id: "plot", adapter: "cartesian2d", config: { xRange: [0, 5], yRange: [0, 25] } },
+      ],
+      nodes: [
+        { id: "left", component: "trace/Array1D", space: "stage", channel: "left", layoutRole: "subject", style: {} },
+        { id: "left_cmp", component: "trace/Array1D", space: "stage", channel: "leftNext", layoutRole: "comparison", target: "left", style: {} },
+        { id: "left_code", component: "source-listing", space: "stage", channel: "code", layoutRole: "companion", target: "left", style: {} },
+        { id: "trajectory", component: "plot/Trajectory", space: "plot", channel: "path", layoutRole: "subject", style: { cellId: "path_head" } },
+        { id: "trajectory_ref", component: "plot/Trajectory", space: "plot", channel: "reference", layoutRole: "comparison", target: "trajectory", style: {} },
+        { id: "orphan_cmp", component: "trace/Array1D", space: "stage", channel: "orphan", layoutRole: "comparison", target: "missing_subject", style: {} },
+        {
+          id: "ptr_i",
+          component: "trace/Pointer",
+          space: "stage",
+          channel: "i",
+          layoutRole: "indicator",
+          anchorTo: { node: "left", anchor: "default" },
+          style: { label: "i" },
+        },
+        {
+          id: "latest",
+          component: "trace/Pointer",
+          space: "plot",
+          layoutRole: "annotation",
+          anchorTo: { node: "trajectory", anchor: "latest" },
+          style: { label: "latest" },
+        },
+        { id: "guide", component: "narrator", space: "stage", layoutRole: "overlay", style: {} },
+      ],
+      timeline: [],
+    };
+    const snapshot: Snapshot = {
+      step: 0,
+      line: 1,
+      scope: "mixed",
+      cells: {
+        left: [{ id: "l0", v: 8 }, { id: "l1", v: 3 }, { id: "l2", v: 5 }, { id: "l3", v: 1 }],
+        leftNext: [{ id: "n0", v: 3 }, { id: "n1", v: 5 }, { id: "n2", v: 8 }, { id: "n3", v: 1 }],
+        orphan: [{ id: "o0", v: 2 }, { id: "o1", v: 7 }],
+      },
+      points: {
+        path: [{ x: 0, y: 24 }, { x: 1, y: 16 }, { x: 2, y: 9 }],
+        reference: [{ x: 0, y: 20 }, { x: 1, y: 12 }, { x: 2, y: 8 }],
+      },
+      scalars: { i: 2 },
+      events: [],
+    };
+
+    const result = layoutStage(stage, registry, snapshot);
+
+    expect(result.pass).toBe(true);
+    expect(Object.keys(result.rects).sort()).toEqual(stage.nodes.map((node) => node.id).sort());
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("overlap");
+    expect(result.rects.left_cmp.x).toBeGreaterThan(result.rects.left.x);
+    expect(result.rects.trajectory_ref.x).toBeGreaterThan(result.rects.trajectory.x);
+    expect(result.rects.orphan_cmp.y + result.rects.orphan_cmp.h).toBeLessThanOrEqual(result.rects.guide.y);
+    expect(disjoint(result.rects.ptr_i, result.rects.latest)).toBe(true);
+  });
+
+  it("keeps fallback anchored nodes inside canvases that are smaller than the preferred margins", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 80, height: 80, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          {
+            id: "ptr",
+            component: "trace/Pointer",
+            space: "stage",
+            channel: "i",
+            layoutRole: "indicator",
+            anchorTo: { node: "missing", anchor: "default" },
+            style: {},
+          },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+      snapshot,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "anchor_missing", elements: ["ptr", "missing"] })]));
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+    expect(result.rects.ptr.x).toBeGreaterThanOrEqual(0);
+    expect(result.rects.ptr.x + result.rects.ptr.w).toBeLessThanOrEqual(80);
+    expect(result.rects.ptr.y).toBeGreaterThanOrEqual(0);
+    expect(result.rects.ptr.y + result.rects.ptr.h).toBeLessThanOrEqual(80);
+  });
+
+  it("clamps oversized overlay requests while leaving a valid content band", () => {
+    const subjectComponent: ComponentDefinition = {
+      id: "test/TinySubject",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 40, h: 30 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const overlayComponent: ComponentDefinition = {
+      id: "test/OversizedOverlay",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 1000, h: 1000 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === subjectComponent.id ? subjectComponent : id === overlayComponent.id ? overlayComponent : undefined),
+      all: () => [subjectComponent, overlayComponent],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 220, height: 160, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "overlay", component: overlayComponent.id, space: "stage", layoutRole: "overlay", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.overlay.h).toBeLessThanOrEqual(72);
+    expect(result.rects.subject.h).toBeGreaterThan(0);
+    expect(result.rects.subject.y + result.rects.subject.h).toBeLessThanOrEqual(result.rects.overlay.y);
+  });
 });
+
+function disjoint(a: Rect, b: Rect): boolean {
+  const overlapW = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const overlapH = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return overlapW === 0 || overlapH === 0;
+}
