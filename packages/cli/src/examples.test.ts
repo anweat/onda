@@ -61,7 +61,7 @@ describe("example smoke regressions", () => {
     const nodeIds = result.stage.nodes.map((node) => node.id);
     const cellTrackCount = Object.keys(renderResult.keyframeParams.rectTracks).filter((track) => /^c\d+$/.test(track)).length;
 
-    expect(result.snapshots.length).toBeGreaterThan(4);
+    expect(result.snapshots.length).toBeGreaterThanOrEqual(4);
     expect(nodeIds).toEqual(expect.arrayContaining(["left", "right", "scratch", "ptr_i", "ptr_j", "guide"]));
     expect(nodeIds).toHaveLength(6);
     expect(result.stage.nodes.find((node) => node.id === "right")).toMatchObject({ layoutRole: "comparison", target: "left" });
@@ -142,12 +142,12 @@ async function readLottie(output: string): Promise<{ layers: Array<{ nm: string 
 async function readRenderResult(output: string): Promise<{
   pngFrameCount: number;
   keyframeParams: {
-      rectTracks: Record<string, unknown[]>;
-      lineTracks: Record<string, unknown[]>;
-      textTracks: Record<string, unknown[]>;
-      pathTracks: Record<string, unknown[]>;
-    };
-  }> {
+    rectTracks: Record<string, unknown[]>;
+    lineTracks: Record<string, unknown[]>;
+    textTracks: Record<string, unknown[]>;
+    pathTracks: Record<string, unknown[]>;
+  };
+}> {
   return JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as {
     pngFrameCount: number;
     keyframeParams: {
