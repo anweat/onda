@@ -14,6 +14,7 @@ const LAYOUT_SWITCH_PENALTY = 90;
 export interface LayoutSolveState {
   candidateKind: string;
   result: LayoutResult;
+  anchoredDirections?: Record<string, AnchorDirection>;
 }
 
 export interface LayoutProblem {
@@ -69,6 +70,20 @@ interface MainLayoutOptions {
   companionPlacement?: CompanionPlacement;
   comparisonFlow?: ComparisonFlow;
   singleMode?: "full" | "centered";
+}
+
+type AnchorDirection = "top" | "right" | "bottom" | "left" | "far-top" | "far-right" | "far-bottom" | "far-left" | "fallback";
+
+interface AnchoredPlacement {
+  rect: Rect;
+  direction: AnchorDirection;
+  score: number;
+}
+
+interface AnchoredPlacementResult {
+  rects: Record<string, Rect>;
+  directions: Record<string, AnchorDirection>;
+  penalty: number;
 }
 
 export function layoutStage(stage: StageIR, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
@@ -151,22 +166,25 @@ export function generateCandidates(problem: LayoutProblem): LayoutCandidate[] {
 export function scoreCandidate(
   problem: LayoutProblem,
   candidate: LayoutCandidate,
-  _registry: ComponentRegistry,
-  _snapshot?: Snapshot,
+  registry: ComponentRegistry,
+  snapshot?: Snapshot,
 ): CandidateScore {
   const diagnostics: Diagnostic[] = [];
-  const switchPenalty = diagnoseLayoutSwitch(problem, candidate.kind, Object.keys(candidate.rects), diagnostics);
-  const comparisonPenalty = diagnoseComparison(problem, candidate.rects, diagnostics);
+  const anchored = placeAnchoredNodes(problem, registry, candidate.rects, snapshot, diagnostics, problem.previous?.anchoredDirections);
+  const rects = anchored.rects;
+  const switchPenalty = diagnoseLayoutSwitch(problem, candidate.kind, Object.keys(rects), diagnostics);
+  const comparisonPenalty = diagnoseComparison(problem, rects, diagnostics);
   const multiSubjectPenalty = diagnoseMultiSubject(problem, diagnostics);
-  const measurePenalty = diagnoseMeasure(problem, candidate.rects, diagnostics);
-  const overlapPenalty = diagnoseOverlaps(problem.stage, candidate.rects, diagnostics);
-  const overflowPenalty = diagnoseOutOfCanvas(problem.stage, candidate.rects, diagnostics);
+  const measurePenalty = diagnoseMeasure(problem, rects, diagnostics);
+  const overlapPenalty = diagnoseOverlaps(problem.stage, rects, diagnostics);
+  const overflowPenalty = diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
   const hardViolations = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   return {
     total:
       1000 * hardViolations +
       200 * overflowPenalty +
       120 * overlapPenalty +
+      90 * anchored.penalty +
       LAYOUT_SWITCH_PENALTY * switchPenalty +
       80 * measurePenalty +
       60 * comparisonPenalty +
@@ -193,12 +211,9 @@ function solveLayoutProblemWithState(
   const candidates = generateCandidates(problem);
   const selected = selectBestCandidate(candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) })));
   const selectedElements = Object.keys(selected.rects);
-  const rects: Record<string, Rect> = { ...selected.rects };
   const diagnostics: Diagnostic[] = [];
-
-  for (const node of problem.anchoredNodes) {
-    rects[node.id] = placeAnchoredNode(node, problem.stage, registry, rects, snapshot, diagnostics);
-  }
+  const anchored = placeAnchoredNodes(problem, registry, selected.rects, snapshot, diagnostics, problem.previous?.anchoredDirections);
+  const rects = anchored.rects;
 
   // scoreCandidate uses the same diagnoser for candidate ranking; this pass records only the selected layout's public diagnostic.
   void diagnoseLayoutSwitch(problem, selected.kind, selectedElements, diagnostics);
@@ -213,7 +228,7 @@ function solveLayoutProblemWithState(
     rects,
     diagnostics,
   };
-  return { result, state: { candidateKind: selected.kind, result } };
+  return { result, state: { candidateKind: selected.kind, result, anchoredDirections: anchored.directions } };
 }
 
 function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, snapshot: Snapshot | undefined, contentArea: Rect): LayoutProblemNode {
@@ -261,7 +276,7 @@ function isSingleSubjectOnly(problem: LayoutProblem): boolean {
 }
 
 function hasSubjectWithCompanion(problem: LayoutProblem): boolean {
-  return problem.companionNodes.length > 0 && problem.contentNodes.some((node) => node.layoutRole === "subject");
+  return problem.companionNodes.some((node) => node.target) && problem.contentNodes.some((node) => node.layoutRole === "subject");
 }
 
 function hasComparison(problem: LayoutProblem): boolean {
@@ -521,6 +536,33 @@ function gridShape(count: number): { columns: number; rows: number } {
   return { columns, rows: Math.ceil(count / columns) };
 }
 
+function placeAnchoredNodes(
+  problem: LayoutProblem,
+  registry: ComponentRegistry,
+  baseRects: Record<string, Rect>,
+  snapshot: Snapshot | undefined,
+  diagnostics: Diagnostic[],
+  previousDirections: Record<string, AnchorDirection> = {},
+): AnchoredPlacementResult {
+  const rects: Record<string, Rect> = { ...baseRects };
+  const directions: Record<string, AnchorDirection> = {};
+  let penalty = 0;
+  for (const node of orderedAnchoredNodes(problem.anchoredNodes)) {
+    const placed = placeAnchoredNode(node, problem.stage, registry, rects, snapshot, diagnostics, previousDirections[node.id]);
+    rects[node.id] = placed.rect;
+    directions[node.id] = placed.direction;
+    penalty += placed.score;
+  }
+  return { rects, directions, penalty };
+}
+
+function orderedAnchoredNodes(nodes: StageNode[]): StageNode[] {
+  return [...nodes].sort((left, right) => {
+    if (left.layoutRole !== right.layoutRole) return left.layoutRole === "indicator" ? -1 : 1;
+    return left.id.localeCompare(right.id);
+  });
+}
+
 function placeAnchoredNode(
   node: StageNode,
   stage: StageIR,
@@ -528,7 +570,8 @@ function placeAnchoredNode(
   rects: Record<string, Rect>,
   snapshot: Snapshot | undefined,
   diagnostics: Diagnostic[],
-): Rect {
+  previousDirection?: AnchorDirection,
+): AnchoredPlacement {
   if (!node.anchorTo) {
     diagnostics.push({
       type: "anchor_missing",
@@ -536,7 +579,7 @@ function placeAnchoredNode(
       elements: [node.id],
       suggestions: ["为 indicator/annotation 指定 anchorTo，或改用 overlay/companion 角色"],
     });
-    return fallbackAnchoredRect(stage);
+    return { rect: fallbackAnchoredRect(stage), direction: "fallback", score: 1 };
   }
   const target = stage.nodes.find((candidate) => candidate.id === node.anchorTo?.node);
   const targetRect = rects[node.anchorTo.node];
@@ -548,7 +591,7 @@ function placeAnchoredNode(
       elements: [node.id, node.anchorTo.node],
       suggestions: ["确认 indicator/annotation 的 target 指向已存在组件"],
     });
-    return fallbackAnchoredRect(stage);
+    return { rect: fallbackAnchoredRect(stage), direction: "fallback", score: 1 };
   }
 
   const targetData = readNodeData(target, snapshot);
@@ -562,10 +605,10 @@ function placeAnchoredNode(
       elements: [node.id, target.id],
       suggestions: [`确认目标组件暴露 '${dynamicAnchor}' 锚点`],
     });
-    return placeAtPoint({ x: targetRect.x + targetRect.w / 2, y: targetRect.y + targetRect.h / 2 }, stage, rects);
+    return placeAtPoint({ x: targetRect.x + targetRect.w / 2, y: targetRect.y + targetRect.h / 2 }, stage, rects, previousDirection);
   }
 
-  return placeAtPoint(anchor.point, stage, rects);
+  return placeAtPoint(anchor.point, stage, rects, previousDirection);
 }
 
 function diagnoseLayoutSwitch(problem: LayoutProblem, candidateKind: string, elements: string[], diagnostics: Diagnostic[]): number {
@@ -838,27 +881,35 @@ function overlapArea(a: Rect, b: Rect): number {
   return x * y;
 }
 
-function placeAtPoint(point: { x: number; y: number }, stage: StageIR, occupiedRects: Record<string, Rect> = {}): Rect {
-  const candidates = anchoredCandidates(point).map((rawRect) => {
-    const rect = clampRectToCanvas(rawRect, stage);
-    return { rect, score: scoreAnchoredRect(stage, rawRect, rect, occupiedRects, point) };
+function placeAtPoint(
+  point: { x: number; y: number },
+  stage: StageIR,
+  occupiedRects: Record<string, Rect> = {},
+  preferredDirection?: AnchorDirection,
+): AnchoredPlacement {
+  const candidates = anchoredCandidates(point).map((candidate) => {
+    const rect = clampRectToCanvas(candidate.rect, stage);
+    return {
+      rect,
+      direction: candidate.direction,
+      score: scoreAnchoredRect(stage, candidate.rect, rect, occupiedRects, point, candidate.direction, preferredDirection),
+    };
   });
-  return candidates
-    .reduce((best, next) => (next.score < best.score ? next : best)).rect;
+  return candidates.reduce((best, next) => (next.score < best.score ? next : best));
 }
 
-function anchoredCandidates(point: { x: number; y: number }): Rect[] {
+function anchoredCandidates(point: { x: number; y: number }): Array<{ direction: AnchorDirection; rect: Rect }> {
   const stepX = POINTER.w + ANCHOR_GAP;
   const stepY = POINTER.h + ANCHOR_GAP;
   return [
-    { x: point.x - POINTER.w / 2, y: point.y - stepY, w: POINTER.w, h: POINTER.h },
-    { x: point.x + ANCHOR_GAP, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
-    { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP, w: POINTER.w, h: POINTER.h },
-    { x: point.x - stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
-    { x: point.x - POINTER.w / 2, y: point.y - stepY * 2, w: POINTER.w, h: POINTER.h },
-    { x: point.x + ANCHOR_GAP + stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
-    { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP + stepY, w: POINTER.w, h: POINTER.h },
-    { x: point.x - stepX * 2, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
+    { direction: "top", rect: { x: point.x - POINTER.w / 2, y: point.y - stepY, w: POINTER.w, h: POINTER.h } },
+    { direction: "right", rect: { x: point.x + ANCHOR_GAP, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
+    { direction: "bottom", rect: { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP, w: POINTER.w, h: POINTER.h } },
+    { direction: "left", rect: { x: point.x - stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
+    { direction: "far-top", rect: { x: point.x - POINTER.w / 2, y: point.y - stepY * 2, w: POINTER.w, h: POINTER.h } },
+    { direction: "far-right", rect: { x: point.x + ANCHOR_GAP + stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
+    { direction: "far-bottom", rect: { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP + stepY, w: POINTER.w, h: POINTER.h } },
+    { direction: "far-left", rect: { x: point.x - stepX * 2, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
   ];
 }
 
@@ -868,13 +919,16 @@ function scoreAnchoredRect(
   rect: Rect,
   occupiedRects: Record<string, Rect>,
   anchor: { x: number; y: number },
+  direction: AnchorDirection,
+  preferredDirection?: AnchorDirection,
 ): number {
   const area = Math.max(1, rect.w * rect.h);
   const overlapPenalty = Object.values(occupiedRects).reduce((sum, occupied) => sum + overlapArea(rect, occupied) / area, 0);
   const centerX = rect.x + rect.w / 2;
   const centerY = rect.y + rect.h / 2;
   const distancePenalty = Math.hypot(centerX - anchor.x, centerY - anchor.y) / Math.max(1, stage.canvas.width, stage.canvas.height);
-  return 1000 * overflowPenalty(stage, rawRect) + 120 * overlapPenalty + distancePenalty;
+  const stickyBonus = preferredDirection && direction === preferredDirection ? 0.25 : 0;
+  return Math.max(0, 1000 * overflowPenalty(stage, rawRect) + 120 * overlapPenalty + distancePenalty - stickyBonus);
 }
 
 function clampRectToCanvas(rect: Rect, stage: StageIR): Rect {

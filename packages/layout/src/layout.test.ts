@@ -125,7 +125,7 @@ describe("layoutStage", () => {
     ];
     const result = layoutStage(
       {
-        canvas: { width: 960, height: 540, background: "#111827" },
+        canvas: { width: 540, height: 960, background: "#111827" },
         spaces: [{ id: "stage", adapter: "pixel" }],
         nodes,
         timeline: [],
@@ -187,7 +187,7 @@ describe("layoutStage", () => {
     const registry = createBuiltinRegistry();
     const problem = buildLayoutProblem(
       {
-        canvas: { width: 960, height: 540, background: "#111827" },
+        canvas: { width: 540, height: 960, background: "#111827" },
         spaces: [{ id: "stage", adapter: "pixel" }],
         nodes: [
           { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
@@ -211,7 +211,7 @@ describe("layoutStage", () => {
   it("diagnoses comparison compatibility within each target group", () => {
     const result = layoutStage(
       {
-        canvas: { width: 960, height: 540, background: "#111827" },
+        canvas: { width: 540, height: 960, background: "#111827" },
         spaces: [
           { id: "cells", adapter: "pixel" },
           { id: "plot", adapter: "cartesian2d", config: { xRange: [0, 1], yRange: [0, 1] } },
@@ -463,6 +463,52 @@ describe("layoutStage", () => {
     const scored = generateCandidates(problem).map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry) }));
 
     expect(selectBestCandidate(scored).kind).toBe("single-subject-centered");
+  });
+
+  it("uses anchored placement risk when selecting between layout candidates", () => {
+    const anchoredSubject: ComponentDefinition = {
+      id: "test/AnchoredSubject",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: (_data, rect) => [{ name: "top", point: { x: rect.x + rect.w / 2, y: rect.y } }],
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const pointer: ComponentDefinition = {
+      id: "test/Pointer",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === anchoredSubject.id ? anchoredSubject : id === pointer.id ? pointer : undefined),
+      all: () => [anchoredSubject, pointer],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 540, height: 960, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: anchoredSubject.id, space: "stage", layoutRole: "subject", style: {} },
+          {
+            id: "pointer",
+            component: pointer.id,
+            space: "stage",
+            layoutRole: "indicator",
+            anchorTo: { node: "subject", anchor: "top" },
+            style: {},
+          },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.subject.y).toBeGreaterThan(32);
+    expect(result.rects.pointer.y + result.rects.pointer.h).toBeLessThanOrEqual(result.rects.subject.y);
   });
 
   it("lays out snapshot sequences while preserving single-frame behavior", () => {
