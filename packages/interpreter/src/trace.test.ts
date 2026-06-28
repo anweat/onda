@@ -111,6 +111,28 @@ describe("trace — 身份追踪与事件提升", () => {
     expect(events.map((event) => event.type)).toEqual(["swap"]);
   });
 
+  it("groups consecutive watched container initializations into one complete initial frame", () => {
+    const ops: RWOp[] = [
+      { kind: "init", container: "left", values: [1, 2], line: 1, scope: "dual" },
+      { kind: "init", container: "right", values: [3, 4], line: 2, scope: "dual" },
+      { kind: "init", container: "scratch", values: [0, 0], line: 3, scope: "dual" },
+      { kind: "write", container: "left", index: 0, value: 5, line: 4, stmt: 1, scope: "dual" },
+    ];
+    const log = trace(ops, {
+      variables: {
+        left: { component: "Array1D", identity: "by_value" },
+        right: { component: "Array1D", identity: "by_value" },
+        scratch: { component: "Array2D", identity: "by_index" },
+      },
+      sampling: { strategy: "on_write", targets: ["left", "right", "scratch"] },
+    });
+
+    expect(log[0].cells.left.map((cell) => cell.v)).toEqual([1, 2]);
+    expect(log[0].cells.right.map((cell) => cell.v)).toEqual([3, 4]);
+    expect(log[0].cells.scratch.map((cell) => cell.v)).toEqual([0, 0]);
+    expect(log).toHaveLength(2);
+  });
+
   it("by_index 身份绑定槽位：swap 只交换值，不交换 cell id", () => {
     const log = trace(bubbleOps(), byIndexWatch);
     const initialIds = log[0].cells.arr.map((cell) => cell.id);
