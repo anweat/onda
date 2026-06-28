@@ -1,12 +1,17 @@
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { renderGeneration } from "@onda/orchestrator";
 import { runPipeline } from "./index.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const tempRoots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(tempRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
 
 describe("example smoke regressions", () => {
   it("keeps the bubble-sort example renderable with array, pointer, and narrator layers", async () => {
@@ -14,14 +19,21 @@ describe("example smoke regressions", () => {
     const result = await runPipeline(path.join(projectRoot, "examples/bubble-sort"), output, { interpolationFrames: 1 });
     const lottie = await readLottie(output);
     const renderResult = await readRenderResult(output);
-    const frameNames = await readdir(path.join(output, "frames"));
+    const frameNames = (await readdir(path.join(output, "frames"))).sort();
+    const writtenSnapshots = await readJson<unknown[]>(path.join(output, "snapshot_log.json"));
+    const writtenStage = await readJson<{ nodes: unknown[] }>(path.join(output, "stage_ir.json"));
+    const writtenLayouts = await readJson<unknown[]>(path.join(output, "layout_results.json"));
 
-    expect(result.snapshots.length).toBeGreaterThan(1);
+    expect(result.snapshots.length).toBeGreaterThan(2);
     expect(result.stage.nodes.map((node) => node.id)).toEqual(["array", "ptr_i", "guide"]);
     expect(result.layouts).toHaveLength(result.snapshots.length);
+    expect(writtenSnapshots).toHaveLength(result.snapshots.length);
+    expect(writtenStage.nodes).toHaveLength(result.stage.nodes.length);
+    expect(writtenLayouts).toHaveLength(result.snapshots.length);
     expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["c0", "c0:text", "ptr_i:path:0", "ptr_i:text:1", "guide:text:1"]));
     expect(renderResult.keyframeParams.rectTracks.c0.length).toBeGreaterThan(1);
     expect(frameNames.length).toBe(renderResult.pngFrameCount);
+    expect(frameNames.length).toBeGreaterThan(0);
     await expectPngHeader(path.join(output, "frames", frameNames[0]));
   });
 
@@ -31,7 +43,7 @@ describe("example smoke regressions", () => {
     const lottie = await readLottie(output);
     const renderResult = await readRenderResult(output);
 
-    expect(result.snapshots.length).toBeGreaterThan(1);
+    expect(result.snapshots.length).toBeGreaterThan(2);
     expect(result.stage.spaces).toEqual(expect.arrayContaining([expect.objectContaining({ adapter: "cartesian2d" })]));
     expect(result.stage.nodes.map((node) => node.id)).toEqual(["trajectory", "guide"]);
     expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["trajectory_head", "trajectory:line:0", "guide:text:1"]));
@@ -52,7 +64,7 @@ describe("example smoke regressions", () => {
       textTracks: Record<string, unknown[]>;
     };
 
-    expect(result.validation.snapshots.length).toBeGreaterThan(1);
+    expect(result.validation.snapshots.length).toBeGreaterThan(2);
     expect(result.validation.stage.nodes.map((node) => node.id)).toEqual(["traj", "guide"]);
     expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["trajectory_head", "traj:line:0", "guide:text:1"]));
     expect(keyframes.rectTracks.trajectory_head.length).toBeGreaterThan(1);
@@ -65,7 +77,12 @@ describe("example smoke regressions", () => {
 
 async function tempOut(prefix: string): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), prefix));
+  tempRoots.push(root);
   return path.join(root, "out");
+}
+
+async function readJson<T>(file: string): Promise<T> {
+  return JSON.parse(await readFile(file, "utf8")) as T;
 }
 
 async function readLottie(output: string): Promise<{ layers: Array<{ nm: string }> }> {
@@ -77,6 +94,7 @@ async function readRenderResult(output: string): Promise<{
   keyframeParams: {
     rectTracks: Record<string, unknown[]>;
     lineTracks: Record<string, unknown[]>;
+    textTracks: Record<string, unknown[]>;
   };
 }> {
   return JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as {
@@ -84,6 +102,7 @@ async function readRenderResult(output: string): Promise<{
     keyframeParams: {
       rectTracks: Record<string, unknown[]>;
       lineTracks: Record<string, unknown[]>;
+      textTracks: Record<string, unknown[]>;
     };
   };
 }
