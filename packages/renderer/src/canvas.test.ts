@@ -251,6 +251,29 @@ describe("renderPngFrames", () => {
     expect(pointerXs).toEqual([20, 70, 120]);
   });
 
+  it("keeps beat interpolation linear while visual easing is non-linear", () => {
+    const frames = planPointerFrames({ interpolationFrames: 1 });
+    const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
+
+    expect(frames.map((frame) => frame.beat)).toEqual([0, 1, 2]);
+    expect(pointerXs).toEqual([20, 107.5, 120]);
+  });
+
+  it("supports easeInOutCubic interpolation", () => {
+    const frames = planPointerFrames({ interpolationFrames: 3, easing: "easeInOutCubic" });
+    const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
+
+    expect(pointerXs).toEqual([20, 26.25, 70, 113.75, 120]);
+  });
+
+  it("supports custom easing functions and rejects unknown easing names", () => {
+    const frames = planPointerFrames({ interpolationFrames: 1, easing: () => 0.25 });
+    const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
+
+    expect(pointerXs).toEqual([20, 45, 120]);
+    expect(() => planPointerFrames({ interpolationFrames: 1, easing: "typo" as never })).toThrow("Unknown easing");
+  });
+
   it("uses the source snapshot data for non-cell interpolated frames", () => {
     const pointerRecorder: ComponentDefinition = {
       id: "trace/Pointer",
@@ -509,3 +532,40 @@ describe("renderPngFrames", () => {
     expect(headXs[2]).toBeLessThan(headXs[3]);
   });
 });
+
+function planPointerFrames(options: Parameters<typeof planCanvasFrames>[4]) {
+  const pointerRecorder: ComponentDefinition = {
+    id: "trace/Pointer",
+    consumes: "number",
+    defaultStyle: {},
+    verbs: ["move"],
+    anchors: () => [],
+    render: (_data, _style, rect) => ({
+      bbox: rect,
+      ops: [{ op: "rect", x: rect.x, y: rect.y, w: rect.w, h: rect.h, fill: "#ffffff" }],
+    }),
+  };
+  const registry = {
+    get(id: string) {
+      return id === "trace/Pointer" ? pointerRecorder : undefined;
+    },
+    all: () => [pointerRecorder],
+  };
+  const snapshots: SnapshotLog = [
+    { step: 0, line: 1, scope: "s", cells: {}, scalars: { i: 0 }, events: [] },
+    { step: 1, line: 2, scope: "s", cells: {}, scalars: { i: 1 }, events: [] },
+  ];
+  const stage: StageIR = {
+    canvas: { width: 320, height: 180, background: "#111827" },
+    spaces: [{ id: "stage", adapter: "pixel" }],
+    clock: { durationBeats: 2 },
+    nodes: [{ id: "ptr_i", component: "trace/Pointer", space: "stage", channel: "i", layoutRole: "indicator", style: {} }],
+    timeline: [],
+  };
+  const layouts: LayoutResult[] = [
+    { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+    { pass: true, rects: { ptr_i: { x: 120, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+  ];
+
+  return planCanvasFrames(snapshots, stage, layouts, registry, options);
+}

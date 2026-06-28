@@ -14,6 +14,8 @@ import type {
   TimelineEntry,
 } from "@onda/contracts";
 
+const DEFAULT_EASING: EasingName = "easeOutCubic";
+
 export interface CanvasRenderOptions {
   scale?: number;
   interpolationFrames?: number;
@@ -55,7 +57,7 @@ export function planCanvasFrames(
   options: CanvasRenderOptions = {},
 ): PlannedCanvasFrame[] {
   const interpolationFrames = options.interpolationFrames ?? 0;
-  const ease = resolveEasing(options.easing ?? "easeOutCubic");
+  const ease = resolveEasing(options.easing ?? DEFAULT_EASING);
   const snapshotBeats = snapshotBeatsFor(stage, snapshots.length);
   const timeline = resolveTimeline(stage.timeline, snapshots, snapshotBeats);
   const keyframes = snapshots.map((snapshot, index) =>
@@ -75,6 +77,7 @@ export function planCanvasFrames(
       const visualT = ease(linearT);
       const beat = lerp(from.beat, to.beat, linearT);
       const frameLayout = interpolateLayout(fromLayout, toLayout, visualT);
+      // Keep frame.t on the logical timeline; visualT only affects spatial interpolation.
       const base = buildFrame(snapshots[i + 1], snapshots[i], i, linearT, beat, stage, frameLayout, registry, timeline);
       frames.push(applyFlip(base, from, to, visualT));
     }
@@ -309,7 +312,8 @@ function resolveEasing(easing: EasingName | ((t: number) => number)): (t: number
       return clamped < 0.5 ? 4 * clamped * clamped * clamped : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
     };
   }
-  return (t) => 1 - Math.pow(1 - clamp01(t), 3);
+  if (easing === "easeOutCubic") return (t) => 1 - Math.pow(1 - clamp01(t), 3);
+  throw new Error(`Unknown easing: ${String(easing)}`);
 }
 
 function clamp01(value: number): number {
