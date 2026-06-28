@@ -5,6 +5,9 @@ const GAP = 24;
 const POINTER = { w: 56, h: 44 };
 const OVERLAY_H = 88;
 const DEFAULT_SIZE_REQUEST: SizeRequest = { w: 1, h: 1 };
+const COMPARISON_MAX_COMPARISONS = 3;
+const COMPARISON_AREA_RATIO_LIMIT = 2.25;
+const COMPARISON_ASPECT_RATIO_LIMIT = 1.5;
 
 export interface LayoutSolveState {
   candidateKind: string;
@@ -98,12 +101,13 @@ export function scoreCandidate(
   _snapshot?: Snapshot,
 ): CandidateScore {
   const diagnostics: Diagnostic[] = [];
+  const comparisonPenalty = diagnoseComparison(problem, candidate.rects, diagnostics);
   const measurePenalty = diagnoseMeasure(problem, candidate.rects, diagnostics);
   const overlapPenalty = diagnoseOverlaps(problem.stage, candidate.rects, diagnostics);
   const overflowPenalty = diagnoseOutOfCanvas(problem.stage, candidate.rects, diagnostics);
   const hardViolations = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   return {
-    total: 1000 * hardViolations + 200 * overflowPenalty + 120 * overlapPenalty + 80 * measurePenalty,
+    total: 1000 * hardViolations + 200 * overflowPenalty + 120 * overlapPenalty + 80 * measurePenalty + 60 * comparisonPenalty,
     penalties: diagnostics.map((diagnostic) => diagnostic.type),
     diagnostics,
   };
@@ -124,6 +128,7 @@ export function solveLayoutProblem(problem: LayoutProblem, registry: ComponentRe
     rects[node.id] = placeAnchoredNode(node, problem.stage, registry, rects, snapshot, diagnostics);
   }
 
+  void diagnoseComparison(problem, rects, diagnostics);
   void diagnoseMeasure(problem, rects, diagnostics);
   void diagnoseOverlaps(problem.stage, rects, diagnostics);
   void diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
@@ -262,6 +267,87 @@ function placeAnchoredNode(
   return placeAtPoint(anchor.point, stage);
 }
 
+function diagnoseComparison(problem: LayoutProblem, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {
+  const group = comparisonItems(problem);
+  const subjects = group.filter((item) => item.node.layoutRole === "subject");
+  const comparisons = group.filter((item) => item.node.layoutRole === "comparison");
+  if (subjects.length === 0 || comparisons.length === 0) return 0;
+
+  let penalty = 0;
+  const elements = group.map((item) => item.node.id);
+  if (comparisons.length > COMPARISON_MAX_COMPARISONS) {
+    const excessComparisons = comparisons.slice(COMPARISON_MAX_COMPARISONS);
+    penalty += excessComparisons.length;
+    diagnostics.push({
+      type: "comparison_too_many",
+      severity: "warning",
+      elements: excessComparisons.map((item) => item.node.id),
+      suggestions: ["将 comparison 组拆成多个 beat", "保留最关键的 2-3 个对象同屏比较"],
+    });
+  }
+
+  const consumesSignatures = new Set(group.map((item) => item.consumes ?? `missing:${item.componentId}`));
+  if (consumesSignatures.size > 1) {
+    penalty += consumesSignatures.size - 1;
+    diagnostics.push({
+      type: "comparison_channel_incompatible",
+      severity: "warning",
+      elements,
+      suggestions: ["统一 comparison 组内组件的数据类型", "将不同数据通道拆成 companion 或后续 beat"],
+    });
+  }
+
+  const spaceSignatures = new Set(group.map((item) => spaceSignature(problem.stage, item.node.space)));
+  if (spaceSignatures.size > 1) {
+    penalty += spaceSignatures.size - 1;
+    diagnostics.push({
+      type: "comparison_space_mismatch",
+      severity: "warning",
+      elements,
+      suggestions: ["统一 comparison 对象的 space adapter/config", "将不同坐标系的对象拆到后续 beat"],
+    });
+  }
+
+  return penalty + diagnoseComparisonSizeAsymmetry(group, rects, diagnostics);
+}
+
+function comparisonItems(problem: LayoutProblem): LayoutProblemNode[] {
+  const comparisonIds = new Set(
+    problem.contentNodes.filter((node) => node.layoutRole === "subject" || node.layoutRole === "comparison").map((node) => node.id),
+  );
+  return problem.nodes.filter((item) => comparisonIds.has(item.node.id));
+}
+
+function diagnoseComparisonSizeAsymmetry(
+  group: LayoutProblemNode[],
+  rects: Record<string, Rect>,
+  diagnostics: Diagnostic[],
+): number {
+  const measured = group.filter((item) => item.hasMeasure);
+  if (measured.length < 2) return 0;
+
+  const requestedAreas = measured.map((item) => item.requested.w * item.requested.h).filter((area) => Number.isFinite(area) && area > 0);
+  const requestedAspects = measured
+    .map((item) => (item.requested.aspect && item.requested.aspect > 0 ? item.requested.aspect : item.requested.w / item.requested.h))
+    .filter((aspect) => Number.isFinite(aspect) && aspect > 0);
+  const assignedAreas = measured
+    .map((item) => rects[item.node.id])
+    .filter((rect): rect is Rect => Boolean(rect))
+    .map((rect) => rect.w * rect.h)
+    .filter((area) => Number.isFinite(area) && area > 0);
+  const areaRatio = Math.max(ratio(requestedAreas), ratio(assignedAreas));
+  const aspectRatio = ratio(requestedAspects);
+  if (areaRatio <= COMPARISON_AREA_RATIO_LIMIT && aspectRatio <= COMPARISON_ASPECT_RATIO_LIMIT) return 0;
+
+  diagnostics.push({
+    type: "comparison_size_asymmetry",
+    severity: "warning",
+    elements: measured.map((item) => item.node.id),
+    suggestions: ["统一 comparison 组件的尺寸需求或比例", "将尺寸差异过大的对象拆到后续 beat"],
+  });
+  return Math.max(areaRatio - 1, aspectRatio - 1);
+}
+
 function diagnoseMeasure(problem: LayoutProblem, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {
   let penalty = 0;
   for (const item of problem.nodes) {
@@ -348,6 +434,28 @@ function overflowPenalty(stage: StageIR, rect: Rect): number {
     (overflowLeft + overflowRight) / Math.max(1, stage.canvas.width) +
     (overflowTop + overflowBottom) / Math.max(1, stage.canvas.height)
   );
+}
+
+function spaceSignature(stage: StageIR, spaceId: string): string {
+  const space = stage.spaces.find((candidate) => candidate.id === spaceId);
+  if (!space) return `missing:${spaceId}`;
+  return `${space.adapter}:${stableSerialize(space.config ?? {})}`;
+}
+
+function stableSerialize(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((item) => stableSerialize(item)).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableSerialize(item)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function ratio(values: number[]): number {
+  if (values.length < 2) return 1;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  return min > 0 ? max / min : 1;
 }
 
 function positiveFinite(value: number, fallback: number): number {

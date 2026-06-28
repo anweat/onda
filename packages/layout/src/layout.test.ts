@@ -71,6 +71,116 @@ describe("layoutStage", () => {
     expect(result.rects.left.w).toBe(result.rects.right.w);
     expect(result.rects.right.x).toBeGreaterThan(result.rects.left.x + result.rects.left.w);
     expect(candidates.map((candidate) => candidate.kind)).toEqual(["comparison-row"]);
+    expect(result.diagnostics.some((diagnostic) => diagnostic.type.startsWith("comparison_"))).toBe(false);
+  });
+
+  it("reports incompatible comparison data channels and spaces", () => {
+    const comparisonStage: StageIR = {
+      canvas: { width: 960, height: 540, background: "#111827" },
+      spaces: [
+        { id: "cells", adapter: "pixel" },
+        { id: "plot", adapter: "cartesian2d", config: { xRange: [0, 1], yRange: [0, 1] } },
+      ],
+      nodes: [
+        { id: "array", component: "trace/Array1D", space: "cells", channel: "a", layoutRole: "subject", style: {} },
+        { id: "path", component: "plot/Trajectory", space: "plot", channel: "p", layoutRole: "comparison", style: {} },
+      ],
+      timeline: [],
+    };
+    const comparisonSnapshot: Snapshot = {
+      step: 0,
+      line: 1,
+      scope: "s",
+      cells: { a: [{ id: "a0", v: 1 }] },
+      points: { p: [{ x: 0, y: 0 }] },
+      scalars: {},
+      events: [],
+    };
+    const registry = createBuiltinRegistry();
+    const result = layoutStage(comparisonStage, registry, comparisonSnapshot);
+    const problem = buildLayoutProblem(comparisonStage, registry, comparisonSnapshot);
+    const score = scoreCandidate(problem, generateCandidates(problem)[0], registry, comparisonSnapshot);
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "comparison_channel_incompatible", elements: ["array", "path"] }),
+        expect.objectContaining({ type: "comparison_space_mismatch", elements: ["array", "path"] }),
+      ]),
+    );
+    expect(score.penalties).toEqual(expect.arrayContaining(["comparison_channel_incompatible", "comparison_space_mismatch"]));
+  });
+
+  it("reports comparison groups with too many comparison nodes", () => {
+    const nodes: StageIR["nodes"] = [
+      { id: "base", component: "trace/Array1D", space: "stage", channel: "base", layoutRole: "subject", style: {} },
+      ...Array.from({ length: 4 }, (_, index) => ({
+        id: `cmp${index}`,
+        component: "trace/Array1D",
+        space: "stage",
+        channel: `cmp${index}`,
+        layoutRole: "comparison" as const,
+        style: {},
+      })),
+    ];
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes,
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "comparison_too_many", elements: ["cmp3"] }),
+      ]),
+    );
+  });
+
+  it("reports comparison size asymmetry for incompatible measured components", () => {
+    const compactComponent: ComponentDefinition = {
+      id: "test/Compact",
+      consumes: "Vector",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 120, h: 80, aspect: 1.5 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const wideComponent: ComponentDefinition = {
+      id: "test/Wide",
+      consumes: "Vector",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 520, h: 80, aspect: 6.5 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === compactComponent.id ? compactComponent : id === wideComponent.id ? wideComponent : undefined),
+      all: () => [compactComponent, wideComponent],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 1280, height: 720, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "compact", component: compactComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "wide", component: wideComponent.id, space: "stage", layoutRole: "comparison", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: "comparison_size_asymmetry", elements: ["compact", "wide"] })]),
+    );
   });
 
   it("classifies the current hard-coded layout route as a candidate kind", () => {

@@ -264,13 +264,13 @@ export interface Diagnostic {
     | "annotation_far"
     | "too_dense"
     | "font_too_small"
-    /** 🔶 R3 planned: comparison nodes use incompatible spaces; currently no producer. */
+    /** ✅ R3 layout solver: comparison nodes use incompatible spaces. */
     | "comparison_space_mismatch"
-    /** 🔶 R3 planned: comparison nodes consume incompatible artifact types/channels; currently no producer. */
+    /** ✅ R3 layout solver: comparison nodes consume incompatible artifact types/channels. */
     | "comparison_channel_incompatible"
-    /** 🔶 R3 planned: too many same-scene comparison nodes; currently no producer. */
+    /** ✅ R3 layout solver: too many same-scene comparison nodes. */
     | "comparison_too_many"
-    /** 🔶 R3 planned: comparison nodes request incompatible sizes/aspects; currently no producer. */
+    /** ✅ R3 layout solver: comparison nodes request incompatible sizes/aspects. */
     | "comparison_size_asymmetry"
     /** 🔶 R3 planned: grid cells are smaller than component requests; currently no producer. */
     | "grid_cell_too_small"

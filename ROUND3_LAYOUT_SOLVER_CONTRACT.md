@@ -157,6 +157,8 @@ Round3 解释规则：
 - comparison 组内组件 `consumes` 不一致时 warning。
 - comparison 组内 `space.adapter` 或关键 `space.config` 不兼容时 warning。
 - 分配区域低于 `measure()` 请求时 warning。
+- comparison 组内测量请求面积比例超过 2.25 或长宽比例超过 1.5 时 warning。
+- `comparison_too_many.elements` 只标注超出前三个 comparison 的节点；其他 comparison 诊断标注整个不兼容组。
 
 首批只诊断，不自动把多 subject 改写成 comparison。
 
