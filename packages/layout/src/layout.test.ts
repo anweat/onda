@@ -201,17 +201,28 @@ describe("layoutStage", () => {
       )[0].kind,
     ).toBe("single-subject");
     expect(generateCandidates(buildLayoutProblem(stage, registry, snapshot))[0].kind).toBe("subject-with-companion");
-    expect(
-      generateCandidates(
-        buildLayoutProblem(
-          stageForNodes([
-            { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
-            { id: "b", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "subject", style: {} },
-          ]),
-          registry,
-        ),
-      )[0].kind,
-    ).toBe("multi-subject-grid");
+    const twoSubjectStage = stageForNodes([
+      { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+      { id: "b", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "subject", style: {} },
+    ]);
+    const twoSubjectCandidates = generateCandidates(buildLayoutProblem(twoSubjectStage, registry));
+    expect(twoSubjectCandidates.map((candidate) => candidate.kind)).toEqual(["multi-subject-grid"]);
+    expect(layoutStage(twoSubjectStage, registry).diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("too_many_subjects");
+    const multiSubjectCandidates = generateCandidates(
+      buildLayoutProblem(
+        stageForNodes([
+          { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+          { id: "b", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "subject", style: {} },
+          { id: "c", component: "trace/Array1D", space: "stage", channel: "c", layoutRole: "subject", style: {} },
+        ]),
+        registry,
+      ),
+    );
+    expect(multiSubjectCandidates.map((candidate) => candidate.kind)).toEqual([
+      "multi-subject-grid",
+      "multi-subject-row",
+      "multi-subject-stack",
+    ]);
     expect(
       generateCandidates(
         buildLayoutProblem(
@@ -461,6 +472,7 @@ describe("layoutStage", () => {
     expect(result.pass).toBe(true);
     expect(new Set(Object.values(result.rects).map((rect) => `${rect.x},${rect.y}`)).size).toBe(3);
     expect(result.rects.a.w).toBeLessThan(960 - 64);
+    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "too_many_subjects", elements: ["a", "b", "c"] })]));
   });
 
   it("does not produce negative grid sizes on very small canvases", () => {

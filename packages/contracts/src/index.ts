@@ -275,7 +275,7 @@ export interface Diagnostic {
     | "comparison_size_asymmetry"
     /** 🔶 R3 planned: grid cells are smaller than component requests; currently no producer. */
     | "grid_cell_too_small"
-    /** 🔶 R3 planned: too many subject nodes for one scene; currently no producer. */
+    /** ✅ R3 layout solver: too many subject nodes for one scene. */
     | "too_many_subjects"
     /** ✅ R3 layout solver: adjacent frames require macro-layout switch. */
     | "layout_switch"

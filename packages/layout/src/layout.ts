@@ -102,7 +102,14 @@ export function generateCandidates(problem: LayoutProblem): LayoutCandidate[] {
     { x: MARGIN, y: problem.stage.canvas.height - MARGIN - OVERLAY_H, w: problem.stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
     rects,
   );
-  return [{ kind: candidateKindFor(problem), rects, reason: "Equivalent to the pre-solver hard-coded layout route." }];
+  const candidates = [{ kind: candidateKindFor(problem), rects, reason: "Equivalent to the pre-solver hard-coded layout route." }];
+  if (shouldGenerateMultiSubjectAlternatives(problem)) {
+    candidates.push(
+      buildContentCandidate(problem, "multi-subject-row", "Alternative row layout for multiple comparable subjects.", layoutColumns),
+      buildContentCandidate(problem, "multi-subject-stack", "Alternative stacked layout for multiple comparable subjects.", layoutRows),
+    );
+  }
+  return candidates;
 }
 
 export function scoreCandidate(
@@ -114,6 +121,7 @@ export function scoreCandidate(
   const diagnostics: Diagnostic[] = [];
   const switchPenalty = diagnoseLayoutSwitch(problem, candidate.kind, Object.keys(candidate.rects), diagnostics);
   const comparisonPenalty = diagnoseComparison(problem, candidate.rects, diagnostics);
+  const multiSubjectPenalty = diagnoseMultiSubject(problem, diagnostics);
   const measurePenalty = diagnoseMeasure(problem, candidate.rects, diagnostics);
   const overlapPenalty = diagnoseOverlaps(problem.stage, candidate.rects, diagnostics);
   const overflowPenalty = diagnoseOutOfCanvas(problem.stage, candidate.rects, diagnostics);
@@ -125,7 +133,8 @@ export function scoreCandidate(
       120 * overlapPenalty +
       LAYOUT_SWITCH_PENALTY * switchPenalty +
       80 * measurePenalty +
-      60 * comparisonPenalty,
+      60 * comparisonPenalty +
+      40 * multiSubjectPenalty,
     penalties: diagnostics.map((diagnostic) => diagnostic.type),
     diagnostics,
   };
@@ -158,6 +167,7 @@ function solveLayoutProblemWithState(
   // scoreCandidate uses the same diagnoser for candidate ranking; this pass records only the selected layout's public diagnostic.
   void diagnoseLayoutSwitch(problem, selected.kind, selectedElements, diagnostics);
   void diagnoseComparison(problem, rects, diagnostics);
+  void diagnoseMultiSubject(problem, diagnostics);
   void diagnoseMeasure(problem, rects, diagnostics);
   void diagnoseOverlaps(problem.stage, rects, diagnostics);
   void diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
@@ -199,6 +209,29 @@ function candidateKindFor(problem: LayoutProblem): string {
   return "overlay-bottom";
 }
 
+function shouldGenerateMultiSubjectAlternatives(problem: LayoutProblem): boolean {
+  const subjects = problem.contentNodes.filter((node) => node.layoutRole === "subject");
+  const comparisons = problem.contentNodes.filter((node) => node.layoutRole === "comparison");
+  return subjects.length > 2 && comparisons.length === 0;
+}
+
+function buildContentCandidate(
+  problem: LayoutProblem,
+  kind: string,
+  reason: string,
+  layoutContent: (nodes: StageNode[], area: Rect, rects: Record<string, Rect>) => void,
+): LayoutCandidate {
+  const rects: Record<string, Rect> = {};
+  const mainArea = layoutCompanions(problem.companionNodes, problem.contentArea, rects);
+  layoutContent(problem.contentNodes, mainArea, rects);
+  layoutGrid(
+    problem.overlayNodes,
+    { x: MARGIN, y: problem.stage.canvas.height - MARGIN - OVERLAY_H, w: problem.stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
+    rects,
+  );
+  return { kind, rects, reason };
+}
+
 function layoutCompanions(nodes: StageNode[], contentArea: Rect, rects: Record<string, Rect>): Rect {
   if (nodes.length === 0) return contentArea;
   const companionW = Math.floor(contentArea.w * 0.3);
@@ -236,6 +269,18 @@ function layoutColumns(nodes: StageNode[], area: Rect, rects: Record<string, Rec
       y: area.y,
       w: cellW,
       h: area.h,
+    };
+  });
+}
+
+function layoutRows(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
+  const cellH = Math.max(1, (area.h - GAP * (nodes.length - 1)) / nodes.length);
+  nodes.forEach((node, index) => {
+    rects[node.id] = {
+      x: area.x,
+      y: area.y + index * (cellH + GAP),
+      w: area.w,
+      h: cellH,
     };
   });
 }
@@ -395,6 +440,27 @@ function diagnoseComparisonSizeAsymmetry(
     suggestions: ["统一 comparison 组件的尺寸需求或比例", "将尺寸差异过大的对象拆到后续 beat"],
   });
   return Math.max(areaRatio - 1, aspectRatio - 1);
+}
+
+function diagnoseMultiSubject(problem: LayoutProblem, diagnostics: Diagnostic[]): number {
+  const subjectIds = new Set(problem.contentNodes.filter((node) => node.layoutRole === "subject").map((node) => node.id));
+  const hasComparison = problem.contentNodes.some((node) => node.layoutRole === "comparison");
+  const subjects = problem.nodes.filter((item) => subjectIds.has(item.node.id));
+  if (subjects.length <= 2 || hasComparison) return 0;
+
+  const subjectElements = subjects.map((item) => item.node.id);
+  const consumesSignatures = new Set(subjects.map((item) => item.consumes ?? `missing:${item.componentId}`));
+  const spaceSignatures = new Set(subjects.map((item) => spaceSignature(problem.stage, item.node.space)));
+  const compatible = consumesSignatures.size === 1 && spaceSignatures.size === 1;
+  diagnostics.push({
+    type: "too_many_subjects",
+    severity: "warning",
+    elements: subjectElements,
+    suggestions: compatible
+      ? ["这些 subject 可改为 subject + comparison 组，或拆成多个 beat"]
+      : ["将不同数据类型或坐标系的 subject 拆成多个 beat"],
+  });
+  return subjects.length - 2;
 }
 
 function diagnoseMeasure(problem: LayoutProblem, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {

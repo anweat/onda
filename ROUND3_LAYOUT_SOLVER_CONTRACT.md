@@ -142,12 +142,18 @@ Round3 解释规则：
 - `multi-subject-grid`
 - `overlay-bottom`
 
+Round3 追加候选：
+
+- `multi-subject-row`
+- `multi-subject-stack`
+
 限制：
 
 - 不实现通用 Cassowary/Yoga。
 - 不自动改写 Manifest role。
 - 不自动拆 timeline；只输出建议。
 - 候选切换必须有稳定性惩罚，避免相邻帧因轻微尺寸变化抖动。
+- 同场 subject 超过 2 且没有 comparison 时输出 `too_many_subjects` warning；若 consumes 和 space 兼容，建议改为 subject + comparison 组。
 
 ## 7. Comparison 语义契约
 
