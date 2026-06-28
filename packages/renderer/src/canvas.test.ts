@@ -291,6 +291,66 @@ describe("renderPngFrames", () => {
     expect(pointerXs).toEqual([20, 280]);
   });
 
+  it("cuts when the layout node set changes between keyframes", () => {
+    const layouts: LayoutResult[] = [
+      { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+      {
+        pass: true,
+        rects: {
+          ptr_i: { x: 120, y: 20, w: 20, h: 20 },
+          ptr_j: { x: 160, y: 20, w: 20, h: 20 },
+        },
+        diagnostics: [],
+      },
+    ];
+
+    const frames = planPointerFrames({ interpolationFrames: 2, easing: "linear" }, layouts, [pointerStageNode("ptr_i"), pointerStageNode("ptr_j")]);
+
+    expect(frames).toHaveLength(2);
+    expect(frames[0].drawables.ptr_j).toBeUndefined();
+    expect(frames[1].drawables.ptr_j).toBeDefined();
+  });
+
+  it("cuts size jumps but interpolates size changes exactly at the threshold", () => {
+    const thresholdFrames = planPointerFrames(
+      { interpolationFrames: 1, easing: "linear" },
+      [
+        { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+        { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 35, h: 20 } }, diagnostics: [] },
+      ],
+    );
+    const thresholdWidths = thresholdFrames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).w);
+
+    const jumpFrames = planPointerFrames(
+      { interpolationFrames: 1, easing: "linear" },
+      [
+        { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+        { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 36, h: 20 } }, diagnostics: [] },
+      ],
+    );
+    const jumpWidths = jumpFrames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).w);
+
+    expect(thresholdFrames).toHaveLength(3);
+    expect(thresholdWidths).toEqual([20, 27.5, 35]);
+    expect(jumpFrames).toHaveLength(2);
+    expect(jumpWidths).toEqual([20, 36]);
+  });
+
+  it("interpolates center movement exactly at the macro threshold", () => {
+    const thresholdShift = Math.hypot(320, 180) * 0.45;
+    const frames = planPointerFrames(
+      { interpolationFrames: 1, easing: "linear" },
+      [
+        { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+        { pass: true, rects: { ptr_i: { x: 20 + thresholdShift, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+      ],
+    );
+    const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
+
+    expect(frames).toHaveLength(3);
+    expect(pointerXs[1]).toBeCloseTo(20 + thresholdShift / 2);
+  });
+
   it("keeps beat interpolation linear while visual easing is non-linear", () => {
     const frames = planPointerFrames({ interpolationFrames: 1 });
     const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
@@ -573,7 +633,14 @@ describe("renderPngFrames", () => {
   });
 });
 
-function planPointerFrames(options: Parameters<typeof planCanvasFrames>[4]) {
+function planPointerFrames(
+  options: Parameters<typeof planCanvasFrames>[4],
+  layouts: LayoutResult[] = [
+    { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+    { pass: true, rects: { ptr_i: { x: 120, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+  ],
+  nodes: StageIR["nodes"] = [pointerStageNode("ptr_i")],
+) {
   const pointerRecorder: ComponentDefinition = {
     id: "trace/Pointer",
     consumes: "number",
@@ -599,13 +666,13 @@ function planPointerFrames(options: Parameters<typeof planCanvasFrames>[4]) {
     canvas: { width: 320, height: 180, background: "#111827" },
     spaces: [{ id: "stage", adapter: "pixel" }],
     clock: { durationBeats: 2 },
-    nodes: [{ id: "ptr_i", component: "trace/Pointer", space: "stage", channel: "i", layoutRole: "indicator", style: {} }],
+    nodes,
     timeline: [],
   };
-  const layouts: LayoutResult[] = [
-    { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
-    { pass: true, rects: { ptr_i: { x: 120, y: 20, w: 20, h: 20 } }, diagnostics: [] },
-  ];
 
   return planCanvasFrames(snapshots, stage, layouts, registry, options);
+}
+
+function pointerStageNode(id: string): StageIR["nodes"][number] {
+  return { id, component: "trace/Pointer", space: "stage", channel: "i", layoutRole: "indicator", style: {} };
 }

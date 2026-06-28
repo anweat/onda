@@ -15,6 +15,8 @@ import type {
 } from "@onda/contracts";
 
 const DEFAULT_EASING: EasingName = "easeOutCubic";
+const MAX_MORPH_CENTER_DELTA_RATIO = 0.45;
+const MAX_MORPH_SIZE_DELTA_RATIO = 0.75;
 
 export interface CanvasRenderOptions {
   scale?: number;
@@ -72,6 +74,7 @@ export function planCanvasFrames(
     const fromLayout = layoutForFrame(layout, i);
     const toLayout = layoutForFrame(layout, i + 1);
     frames.push(from);
+    // Macro layout switches cut directly to the next keyframe; only local, stable morphs get tween frames.
     if (!canMorphLayout(fromLayout, toLayout, stage)) continue;
     for (let step = 1; step <= interpolationFrames; step++) {
       const linearT = step / (interpolationFrames + 1);
@@ -266,7 +269,7 @@ function canMorphLayout(from: LayoutResult, to: LayoutResult, stage: StageIR): b
     const toRect = to.rects[id];
     const centerDelta = Math.hypot(rectCenterX(toRect) - rectCenterX(fromRect), rectCenterY(toRect) - rectCenterY(fromRect)) / diagonal;
     const sizeDelta = Math.max(Math.abs(toRect.w - fromRect.w) / Math.max(1, fromRect.w), Math.abs(toRect.h - fromRect.h) / Math.max(1, fromRect.h));
-    if (centerDelta > 0.45 || sizeDelta > 0.75) return false;
+    if (centerDelta > MAX_MORPH_CENTER_DELTA_RATIO || sizeDelta > MAX_MORPH_SIZE_DELTA_RATIO) return false;
   }
   return true;
 }
