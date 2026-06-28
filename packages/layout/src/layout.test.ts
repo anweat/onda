@@ -183,6 +183,74 @@ describe("layoutStage", () => {
     );
   });
 
+  it("groups targeted comparisons with their own subjects", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+          { id: "a_cmp", component: "trace/Array1D", space: "stage", channel: "aCmp", layoutRole: "comparison", target: "a", style: {} },
+          { id: "b", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "subject", style: {} },
+          { id: "b_cmp", component: "trace/Array1D", space: "stage", channel: "bCmp", layoutRole: "comparison", target: "b", style: {} },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.a_cmp.x).toBeGreaterThan(result.rects.a.x + result.rects.a.w);
+    expect(result.rects.a_cmp.x).toBeLessThan(result.rects.b.x);
+    expect(result.rects.b_cmp.x).toBeGreaterThan(result.rects.b.x + result.rects.b.w);
+  });
+
+  it("diagnoses comparison compatibility within each target group", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [
+          { id: "cells", adapter: "pixel" },
+          { id: "plot", adapter: "cartesian2d", config: { xRange: [0, 1], yRange: [0, 1] } },
+        ],
+        nodes: [
+          { id: "array", component: "trace/Array1D", space: "cells", channel: "a", layoutRole: "subject", style: {} },
+          { id: "array_cmp", component: "trace/Array1D", space: "cells", channel: "aCmp", layoutRole: "comparison", target: "array", style: {} },
+          { id: "path", component: "plot/Trajectory", space: "plot", channel: "p", layoutRole: "subject", style: {} },
+          { id: "path_cmp", component: "plot/Trajectory", space: "plot", channel: "pCmp", layoutRole: "comparison", target: "path", style: {} },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("comparison_channel_incompatible");
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("comparison_space_mismatch");
+  });
+
+  it("binds targeted companions to their own subject groups", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+          { id: "a_code", component: "source-listing", space: "stage", channel: "aSource", layoutRole: "companion", target: "a", style: {} },
+          { id: "b", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "subject", style: {} },
+          { id: "b_code", component: "source-listing", space: "stage", channel: "bSource", layoutRole: "companion", target: "b", style: {} },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.a_code.x).toBeLessThan(result.rects.a.x);
+    expect(result.rects.b_code.x).toBeLessThan(result.rects.b.x);
+    expect(result.rects.b_code.x).toBeGreaterThan(result.rects.a.x + result.rects.a.w);
+  });
+
   it("classifies the current hard-coded layout route as a candidate kind", () => {
     const registry = createBuiltinRegistry();
     const stageForNodes = (nodes: StageIR["nodes"]): StageIR => ({

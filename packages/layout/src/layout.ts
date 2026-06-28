@@ -32,6 +32,7 @@ export interface LayoutProblemNode {
   node: StageNode;
   componentId: string;
   consumes?: string;
+  target?: string;
   requested: SizeRequest;
   hasMeasure: boolean;
 }
@@ -51,6 +52,14 @@ export interface CandidateScore {
 export interface ScoredLayoutCandidate {
   candidate: LayoutCandidate;
   score: CandidateScore;
+}
+
+interface TargetGroup {
+  id: string;
+  subject?: StageNode;
+  comparisons: StageNode[];
+  companions: StageNode[];
+  ungrouped: StageNode[];
 }
 
 export function layoutStage(stage: StageIR, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
@@ -95,8 +104,12 @@ export function buildLayoutProblem(
 
 export function generateCandidates(problem: LayoutProblem): LayoutCandidate[] {
   const rects: Record<string, Rect> = {};
-  const mainArea = layoutCompanions(problem.companionNodes, problem.contentArea, rects);
-  layoutContentNodes(problem.contentNodes, mainArea, rects);
+  if (hasTargetedRelations(problem)) {
+    layoutTargetGroups(problem, problem.contentArea, rects);
+  } else {
+    const mainArea = layoutCompanions(problem.companionNodes, problem.contentArea, rects);
+    layoutContentNodes(problem.contentNodes, mainArea, rects);
+  }
   layoutGrid(
     problem.overlayNodes,
     { x: MARGIN, y: problem.stage.canvas.height - MARGIN - OVERLAY_H, w: problem.stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
@@ -187,6 +200,7 @@ function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, sn
     node,
     componentId: node.component,
     consumes: component?.consumes,
+    target: node.target,
     requested: hasMeasure
       ? normalizeSizeRequest(
           component?.measure?.(readNodeData(node, snapshot), {
@@ -212,7 +226,7 @@ function candidateKindFor(problem: LayoutProblem): string {
 function shouldGenerateMultiSubjectAlternatives(problem: LayoutProblem): boolean {
   const subjects = problem.contentNodes.filter((node) => node.layoutRole === "subject");
   const comparisons = problem.contentNodes.filter((node) => node.layoutRole === "comparison");
-  return subjects.length > 2 && comparisons.length === 0;
+  return subjects.length > 2 && comparisons.length === 0 && !hasTargetedRelations(problem);
 }
 
 function buildContentCandidate(
@@ -242,6 +256,69 @@ function layoutCompanions(nodes: StageNode[], contentArea: Rect, rects: Record<s
     w: contentArea.w - companionW - GAP,
     h: contentArea.h,
   };
+}
+
+function hasTargetedRelations(problem: LayoutProblem): boolean {
+  return problem.nodes.some(
+    (item) => Boolean(item.target) && (item.node.layoutRole === "companion" || item.node.layoutRole === "comparison"),
+  );
+}
+
+function layoutTargetGroups(problem: LayoutProblem, area: Rect, rects: Record<string, Rect>): void {
+  const groups = buildTargetGroups(problem);
+  if (groups.length === 0) {
+    const mainArea = layoutCompanions(problem.companionNodes, area, rects);
+    layoutContentNodes(problem.contentNodes, mainArea, rects);
+    return;
+  }
+
+  const areas = splitIntoGrid(groups.length, area);
+  groups.forEach((group, index) => layoutTargetGroup(group, areas[index], rects));
+}
+
+function buildTargetGroups(problem: LayoutProblem): TargetGroup[] {
+  const subjects = problem.contentNodes.filter((node) => node.layoutRole === "subject");
+  const groups = new Map<string, TargetGroup>();
+  for (const subject of subjects) {
+    groups.set(subject.id, { id: subject.id, subject, comparisons: [], companions: [], ungrouped: [] });
+  }
+
+  const groupedContentIds = new Set(subjects.map((node) => node.id));
+  const groupedCompanionIds = new Set<string>();
+  for (const comparison of problem.contentNodes.filter((node) => node.layoutRole === "comparison" && node.target && groups.has(node.target))) {
+    groups.get(comparison.target!)?.comparisons.push(comparison);
+    groupedContentIds.add(comparison.id);
+  }
+  for (const companion of problem.companionNodes.filter((node) => node.target && groups.has(node.target))) {
+    groups.get(companion.target!)?.companions.push(companion);
+    groupedCompanionIds.add(companion.id);
+  }
+
+  const result = Array.from(groups.values());
+  const ungroupedContent = problem.contentNodes.filter((node) => !groupedContentIds.has(node.id));
+  const ungroupedCompanions = problem.companionNodes.filter((node) => !groupedCompanionIds.has(node.id));
+  if (ungroupedContent.length > 0 || ungroupedCompanions.length > 0) {
+    result.push({ id: "ungrouped", comparisons: [], companions: ungroupedCompanions, ungrouped: ungroupedContent });
+  }
+  return result;
+}
+
+function layoutTargetGroup(group: TargetGroup, area: Rect, rects: Record<string, Rect>): void {
+  const mainNodes = [group.subject, ...group.comparisons, ...group.ungrouped].filter((node): node is StageNode => Boolean(node));
+  if (group.companions.length === 0) {
+    layoutContentNodes(mainNodes, area, rects);
+    return;
+  }
+
+  if (mainNodes.length === 0) {
+    layoutGrid(group.companions, area, rects);
+    return;
+  }
+
+  const companionW = Math.max(1, Math.floor(area.w * 0.3));
+  const mainW = Math.max(1, area.w - companionW - GAP);
+  layoutGrid(group.companions, { x: area.x, y: area.y, w: companionW, h: area.h }, rects);
+  layoutContentNodes(mainNodes, { x: area.x + companionW + GAP, y: area.y, w: mainW, h: area.h }, rects);
 }
 
 function layoutContentNodes(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
@@ -287,14 +364,22 @@ function layoutRows(nodes: StageNode[], area: Rect, rects: Record<string, Rect>)
 
 function layoutGrid(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
   if (nodes.length === 0) return;
-  const columns = Math.ceil(Math.sqrt(nodes.length));
-  const rows = Math.ceil(nodes.length / columns);
+  const cells = splitIntoGrid(nodes.length, area);
+  nodes.forEach((node, index) => {
+    rects[node.id] = cells[index];
+  });
+}
+
+function splitIntoGrid(count: number, area: Rect): Rect[] {
+  if (count === 0) return [];
+  const columns = Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / columns);
   const cellW = Math.max(1, (area.w - GAP * (columns - 1)) / columns);
   const cellH = Math.max(1, (area.h - GAP * (rows - 1)) / rows);
-  nodes.forEach((node, index) => {
+  return Array.from({ length: count }, (_, index) => {
     const col = index % columns;
     const row = Math.floor(index / columns);
-    rects[node.id] = {
+    return {
       x: area.x + col * (cellW + GAP),
       y: area.y + row * (cellH + GAP),
       w: cellW,
@@ -362,7 +447,15 @@ function diagnoseLayoutSwitch(problem: LayoutProblem, candidateKind: string, ele
 }
 
 function diagnoseComparison(problem: LayoutProblem, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {
-  const group = comparisonItems(problem);
+  return comparisonGroups(problem).reduce((penalty, group) => penalty + diagnoseComparisonGroup(problem, group, rects, diagnostics), 0);
+}
+
+function diagnoseComparisonGroup(
+  problem: LayoutProblem,
+  group: LayoutProblemNode[],
+  rects: Record<string, Rect>,
+  diagnostics: Diagnostic[],
+): number {
   const subjects = group.filter((item) => item.node.layoutRole === "subject");
   const comparisons = group.filter((item) => item.node.layoutRole === "comparison");
   if (subjects.length === 0 || comparisons.length === 0) return 0;
@@ -403,6 +496,32 @@ function diagnoseComparison(problem: LayoutProblem, rects: Record<string, Rect>,
   }
 
   return penalty + diagnoseComparisonSizeAsymmetry(group, rects, diagnostics);
+}
+
+function comparisonGroups(problem: LayoutProblem): LayoutProblemNode[][] {
+  const comparisons = problem.nodes.filter((item) => item.node.layoutRole === "comparison");
+  const targetedComparisons = comparisons.filter((item) => item.target);
+  if (targetedComparisons.length === 0) return [comparisonItems(problem)];
+
+  const subjectsById = new Map(problem.nodes.filter((item) => item.node.layoutRole === "subject").map((item) => [item.node.id, item]));
+  const groups = new Map<string, LayoutProblemNode[]>();
+  for (const comparison of targetedComparisons) {
+    const target = comparison.target!;
+    const group = groups.get(target) ?? [];
+    if (group.length === 0) {
+      const subject = subjectsById.get(target);
+      if (subject) group.push(subject);
+      groups.set(target, group);
+    }
+    group.push(comparison);
+  }
+
+  const ungroupedComparisons = comparisons.filter((item) => !item.target);
+  if (ungroupedComparisons.length > 0) {
+    const subjectItems = Array.from(subjectsById.values());
+    groups.set("ungrouped", [...subjectItems, ...ungroupedComparisons]);
+  }
+  return Array.from(groups.values());
 }
 
 function comparisonItems(problem: LayoutProblem): LayoutProblemNode[] {
