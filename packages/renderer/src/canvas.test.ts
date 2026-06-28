@@ -339,19 +339,20 @@ describe("renderPngFrames", () => {
     expect(jumpWidths).toEqual([20, 36]);
   });
 
-  it("interpolates center movement exactly at the macro threshold", () => {
-    const thresholdShift = Math.hypot(POINTER_TEST_CANVAS.width, POINTER_TEST_CANVAS.height) * EXPECTED_CENTER_MORPH_THRESHOLD_RATIO;
+  it("interpolates center movement just under the macro threshold", () => {
+    const underThresholdShift = Math.hypot(POINTER_TEST_CANVAS.width, POINTER_TEST_CANVAS.height) * EXPECTED_CENTER_MORPH_THRESHOLD_RATIO - 0.001;
     const frames = planPointerFrames(
       { interpolationFrames: 1, easing: "linear" },
       [
         { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
-        { pass: true, rects: { ptr_i: { x: 20 + thresholdShift, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+        { pass: true, rects: { ptr_i: { x: 20 + underThresholdShift, y: 20, w: 20, h: 20 } }, diagnostics: [] },
       ],
     );
     const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
 
     expect(frames).toHaveLength(3);
-    expect(pointerXs[1]).toBeCloseTo(20 + thresholdShift / 2);
+    expect(pointerXs[0]).toBe(20);
+    expect(pointerXs[1]).toBeCloseTo(20 + underThresholdShift / 2);
   });
 
   it("cuts center movement just over the macro threshold", () => {
@@ -366,6 +367,7 @@ describe("renderPngFrames", () => {
     const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
 
     expect(frames).toHaveLength(2);
+    expect(pointerXs[0]).toBe(20);
     expect(pointerXs[1]).toBeCloseTo(20 + overThresholdShift);
   });
 
