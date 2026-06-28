@@ -210,10 +210,10 @@ function solveLayoutProblemWithState(
 ): { result: LayoutResult; state: LayoutSolveState } {
   const candidates = generateCandidates(problem);
   const selected = selectBestCandidate(candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) })));
-  const selectedElements = Object.keys(selected.rects);
   const diagnostics: Diagnostic[] = [];
   const anchored = placeAnchoredNodes(problem, registry, selected.rects, snapshot, diagnostics, problem.previous?.anchoredDirections);
   const rects = anchored.rects;
+  const selectedElements = Object.keys(rects);
 
   // scoreCandidate uses the same diagnoser for candidate ranking; this pass records only the selected layout's public diagnostic.
   void diagnoseLayoutSwitch(problem, selected.kind, selectedElements, diagnostics);
@@ -895,7 +895,11 @@ function placeAtPoint(
       score: scoreAnchoredRect(stage, candidate.rect, rect, occupiedRects, point, candidate.direction, preferredDirection),
     };
   });
-  return candidates.reduce((best, next) => (next.score < best.score ? next : best));
+  return candidates.reduce((best, next) => {
+    if (next.score < best.score) return next;
+    if (next.score === best.score && preferredDirection && next.direction === preferredDirection && best.direction !== preferredDirection) return next;
+    return best;
+  });
 }
 
 function anchoredCandidates(point: { x: number; y: number }): Array<{ direction: AnchorDirection; rect: Rect }> {

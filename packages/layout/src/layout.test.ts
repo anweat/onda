@@ -125,7 +125,7 @@ describe("layoutStage", () => {
     ];
     const result = layoutStage(
       {
-        canvas: { width: 540, height: 960, background: "#111827" },
+        canvas: { width: 960, height: 540, background: "#111827" },
         spaces: [{ id: "stage", adapter: "pixel" }],
         nodes,
         timeline: [],
@@ -187,7 +187,7 @@ describe("layoutStage", () => {
     const registry = createBuiltinRegistry();
     const problem = buildLayoutProblem(
       {
-        canvas: { width: 540, height: 960, background: "#111827" },
+        canvas: { width: 960, height: 540, background: "#111827" },
         spaces: [{ id: "stage", adapter: "pixel" }],
         nodes: [
           { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
@@ -211,7 +211,7 @@ describe("layoutStage", () => {
   it("diagnoses comparison compatibility within each target group", () => {
     const result = layoutStage(
       {
-        canvas: { width: 540, height: 960, background: "#111827" },
+        canvas: { width: 960, height: 540, background: "#111827" },
         spaces: [
           { id: "cells", adapter: "pixel" },
           { id: "plot", adapter: "cartesian2d", config: { xRange: [0, 1], yRange: [0, 1] } },
@@ -558,6 +558,7 @@ describe("layoutStage", () => {
     expect(stableScore.penalties).not.toContain("layout_switch");
     expect(switchedScore.total).toBeGreaterThan(stableScore.total);
     expect(solved.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "layout_switch" })]));
+    expect(solved.diagnostics.find((diagnostic) => diagnostic.type === "layout_switch")?.elements).toContain("ptr_i");
   });
 
   it("uses measure requests for scoring while defaulting unmeasured components", () => {
