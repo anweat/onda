@@ -67,6 +67,31 @@ describe("renderPngFrames", () => {
     expect(c0Xs[2]).toBeLessThan(c0Xs[3]);
   });
 
+  it("uses easing for cell FLIP positions without changing keyframe endpoints", () => {
+    const snapshots: SnapshotLog = [
+      { step: 0, line: 1, scope: "s", cells: { arr: [{ id: "c0", v: 2 }, { id: "c1", v: 1 }] }, scalars: {}, events: [] },
+      { step: 1, line: 2, scope: "s", cells: { arr: [{ id: "c1", v: 1 }, { id: "c0", v: 2 }] }, scalars: {}, events: [] },
+    ];
+    const stage: StageIR = {
+      canvas: { width: 320, height: 180, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [{ id: "array", component: "trace/Array1D", space: "stage", channel: "arr", layoutRole: "subject", style: {} }],
+      timeline: [],
+    };
+    const layout: LayoutResult = {
+      pass: true,
+      rects: { array: { x: 24, y: 24, w: 260, h: 100 } },
+      diagnostics: [],
+    };
+
+    const frames = planCanvasFrames(snapshots, stage, layout, createBuiltinRegistry(), { interpolationFrames: 1 });
+    const c0Xs = frames.map((frame) => frame.cellPositions.c0.x);
+    const linearMidpoint = (c0Xs[0] + c0Xs[2]) / 2;
+
+    expect(c0Xs).toHaveLength(3);
+    expect(c0Xs[1]).toBeGreaterThan(linearMidpoint);
+  });
+
   it("uses the cell body rect, not its text label, as the FLIP position source", () => {
     const cellRecorder: ComponentDefinition = {
       id: "test/CellWithLabel",
@@ -148,7 +173,7 @@ describe("renderPngFrames", () => {
     expect(renderedPointerRects.map((rect) => rect.x)).toEqual([20, 120]);
   });
 
-  it("interpolates non-cell node rects so anchored pointers do not jump ahead of cells", () => {
+  it("interpolates non-cell node rects with the default easing", () => {
     const pointerRecorder: ComponentDefinition = {
       id: "trace/Pointer",
       consumes: "number",
@@ -182,6 +207,45 @@ describe("renderPngFrames", () => {
     ];
 
     const frames = planCanvasFrames(snapshots, stage, layouts, registry, { interpolationFrames: 1 });
+    const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
+
+    expect(pointerXs).toEqual([20, 107.5, 120]);
+  });
+
+  it("can keep interpolation linear when requested", () => {
+    const pointerRecorder: ComponentDefinition = {
+      id: "trace/Pointer",
+      consumes: "number",
+      defaultStyle: {},
+      verbs: ["move"],
+      anchors: () => [],
+      render: (_data, _style, rect) => ({
+        bbox: rect,
+        ops: [{ op: "rect", x: rect.x, y: rect.y, w: rect.w, h: rect.h, fill: "#ffffff" }],
+      }),
+    };
+    const registry = {
+      get(id: string) {
+        return id === "trace/Pointer" ? pointerRecorder : undefined;
+      },
+      all: () => [pointerRecorder],
+    };
+    const snapshots: SnapshotLog = [
+      { step: 0, line: 1, scope: "s", cells: {}, scalars: { i: 0 }, events: [] },
+      { step: 1, line: 2, scope: "s", cells: {}, scalars: { i: 1 }, events: [] },
+    ];
+    const stage: StageIR = {
+      canvas: { width: 320, height: 180, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [{ id: "ptr_i", component: "trace/Pointer", space: "stage", channel: "i", layoutRole: "indicator", style: {} }],
+      timeline: [],
+    };
+    const layouts: LayoutResult[] = [
+      { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+      { pass: true, rects: { ptr_i: { x: 120, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+    ];
+
+    const frames = planCanvasFrames(snapshots, stage, layouts, registry, { interpolationFrames: 1, easing: "linear" });
     const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
 
     expect(pointerXs).toEqual([20, 70, 120]);

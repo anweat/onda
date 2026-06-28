@@ -17,7 +17,10 @@ import type {
 export interface CanvasRenderOptions {
   scale?: number;
   interpolationFrames?: number;
+  easing?: EasingName | ((t: number) => number);
 }
+
+export type EasingName = "linear" | "easeOutCubic" | "easeInOutCubic";
 
 export interface PlannedCanvasFrame {
   snapshotIndex: number;
@@ -52,6 +55,7 @@ export function planCanvasFrames(
   options: CanvasRenderOptions = {},
 ): PlannedCanvasFrame[] {
   const interpolationFrames = options.interpolationFrames ?? 0;
+  const ease = resolveEasing(options.easing ?? "easeOutCubic");
   const snapshotBeats = snapshotBeatsFor(stage, snapshots.length);
   const timeline = resolveTimeline(stage.timeline, snapshots, snapshotBeats);
   const keyframes = snapshots.map((snapshot, index) =>
@@ -67,11 +71,12 @@ export function planCanvasFrames(
     const toLayout = layoutForFrame(layout, i + 1);
     frames.push(from);
     for (let step = 1; step <= interpolationFrames; step++) {
-      const t = step / (interpolationFrames + 1);
-      const beat = lerp(from.beat, to.beat, t);
-      const frameLayout = interpolateLayout(fromLayout, toLayout, t);
-      const base = buildFrame(snapshots[i + 1], snapshots[i], i, t, beat, stage, frameLayout, registry, timeline);
-      frames.push(applyFlip(base, from, to, t));
+      const linearT = step / (interpolationFrames + 1);
+      const visualT = ease(linearT);
+      const beat = lerp(from.beat, to.beat, linearT);
+      const frameLayout = interpolateLayout(fromLayout, toLayout, visualT);
+      const base = buildFrame(snapshots[i + 1], snapshots[i], i, linearT, beat, stage, frameLayout, registry, timeline);
+      frames.push(applyFlip(base, from, to, visualT));
     }
   }
   frames.push(keyframes[keyframes.length - 1]);
@@ -293,6 +298,23 @@ function lerpPoint(from: { x: number; y: number }, to: { x: number; y: number },
 
 function lerp(from: number, to: number, t: number): number {
   return from + (to - from) * t;
+}
+
+function resolveEasing(easing: EasingName | ((t: number) => number)): (t: number) => number {
+  if (typeof easing === "function") return (t) => clamp01(easing(clamp01(t)));
+  if (easing === "linear") return (t) => clamp01(t);
+  if (easing === "easeInOutCubic") {
+    return (t) => {
+      const clamped = clamp01(t);
+      return clamped < 0.5 ? 4 * clamped * clamped * clamped : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
+    };
+  }
+  return (t) => 1 - Math.pow(1 - clamp01(t), 3);
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
 }
 
 function narratorTextFor(nodeId: string, timeline: ResolvedTimelineEntry[], beat: number): string | undefined {
