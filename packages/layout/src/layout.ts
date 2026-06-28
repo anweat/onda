@@ -297,8 +297,16 @@ function buildTargetGroups(problem: LayoutProblem): TargetGroup[] {
   const result = Array.from(groups.values());
   const ungroupedContent = problem.contentNodes.filter((node) => !groupedContentIds.has(node.id));
   const ungroupedCompanions = problem.companionNodes.filter((node) => !groupedCompanionIds.has(node.id));
-  if (ungroupedContent.length > 0 || ungroupedCompanions.length > 0) {
-    result.push({ id: "ungrouped", comparisons: [], companions: ungroupedCompanions, ungrouped: ungroupedContent });
+  for (const node of ungroupedContent) {
+    result.push({
+      id: node.id,
+      comparisons: node.layoutRole === "comparison" ? [node] : [],
+      companions: [],
+      ungrouped: node.layoutRole === "comparison" ? [] : [node],
+    });
+  }
+  for (const companion of ungroupedCompanions) {
+    result.push({ id: companion.id, comparisons: [], companions: [companion], ungrouped: [] });
   }
   return result;
 }
@@ -518,7 +526,10 @@ function comparisonGroups(problem: LayoutProblem): LayoutProblemNode[][] {
 
   const ungroupedComparisons = comparisons.filter((item) => !item.target);
   if (ungroupedComparisons.length > 0) {
-    const subjectItems = Array.from(subjectsById.values());
+    const groupedSubjectIds = new Set(groups.keys());
+    const subjectItems = Array.from(subjectsById.entries())
+      .filter(([id]) => !groupedSubjectIds.has(id))
+      .map(([, item]) => item);
     groups.set("ungrouped", [...subjectItems, ...ungroupedComparisons]);
   }
   return Array.from(groups.values());

@@ -229,6 +229,30 @@ describe("layoutStage", () => {
     expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("comparison_space_mismatch");
   });
 
+  it("keeps untargeted comparisons from polluting targeted comparison diagnostics", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [
+          { id: "cells", adapter: "pixel" },
+          { id: "plot", adapter: "cartesian2d", config: { xRange: [0, 1], yRange: [0, 1] } },
+        ],
+        nodes: [
+          { id: "array", component: "trace/Array1D", space: "cells", channel: "a", layoutRole: "subject", style: {} },
+          { id: "array_cmp", component: "trace/Array1D", space: "cells", channel: "aCmp", layoutRole: "comparison", target: "array", style: {} },
+          { id: "plot_cmp", component: "plot/Trajectory", space: "plot", channel: "pCmp", layoutRole: "comparison", style: {} },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("comparison_channel_incompatible");
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("comparison_space_mismatch");
+    expect(result.rects.plot_cmp.x).toBeGreaterThan(result.rects.array_cmp.x);
+  });
+
   it("binds targeted companions to their own subject groups", () => {
     const result = layoutStage(
       {
