@@ -101,6 +101,88 @@ describe("example smoke regressions", () => {
     await expectPngHeader(path.join(output, "frames", frameNames[0]));
   });
 
+  it("keeps the neural propagation example renderable with activation, weight, and pointer tracks", async () => {
+    const output = await tempOut("onda-example-neural-");
+    const result = await runPipeline(path.join(projectRoot, "examples/neural-propagation"), output, { interpolationFrames: 1 });
+    const lottie = await readLottie(output);
+    const renderResult = await readRenderResult(output);
+    const frameNames = (await readdir(path.join(output, "frames"))).sort();
+    const diagnostics = result.layouts.flatMap((layout) => layout.diagnostics.map((diagnostic) => diagnostic.type));
+    const nodeIds = result.stage.nodes.map((node) => node.id);
+    const cellTrackCount = Object.keys(renderResult.keyframeParams.rectTracks).filter((track) => /^c\d+$/.test(track)).length;
+
+    expect(result.snapshots.length).toBeGreaterThanOrEqual(4);
+    expect(nodeIds).toEqual(expect.arrayContaining(["activations", "weights", "layer", "guide"]));
+    expect(nodeIds).toHaveLength(4);
+    expect(result.stage.nodes.find((node) => node.id === "weights")).toMatchObject({ layoutRole: "companion", target: "activations" });
+    expect(result.stage.nodes.find((node) => node.id === "layer")).toMatchObject({ layoutRole: "indicator" });
+    expect(result.layouts.every((layout) => layout.pass)).toBe(true);
+    expect(diagnostics).not.toContain("out_of_canvas");
+    expect(diagnostics).not.toContain("overlap");
+    expect(diagnostics).not.toContain("anchor_missing");
+    expect(cellTrackCount).toBe(13);
+    expect(renderResult.keyframeParams.pathTracks["layer:path:0"].length).toBeGreaterThan(0);
+    expect(renderResult.keyframeParams.textTracks["guide:text:1"].length).toBeGreaterThan(0);
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["layer:path:0", "layer:text:1", "guide:text:1"]));
+    expect(frameNames.length).toBe(renderResult.pngFrameCount);
+    await expectPngHeader(path.join(output, "frames", frameNames[0]));
+  });
+
+  it("keeps the morphing function plot example renderable with curve and trajectory overlays", async () => {
+    const output = await tempOut("onda-example-function-morph-");
+    const result = await runPipeline(path.join(projectRoot, "examples/function-morph"), output, { interpolationFrames: 1 });
+    const lottie = await readLottie(output);
+    const renderResult = await readRenderResult(output);
+    const frameNames = (await readdir(path.join(output, "frames"))).sort();
+    const diagnostics = result.layouts.flatMap((layout) => layout.diagnostics.map((diagnostic) => diagnostic.type));
+    const nodeIds = result.stage.nodes.map((node) => node.id);
+
+    expect(result.snapshots.length).toBeGreaterThanOrEqual(8);
+    expect(result.stage.spaces).toEqual(expect.arrayContaining([expect.objectContaining({ id: "plot", adapter: "cartesian2d" })]));
+    expect(nodeIds).toEqual(expect.arrayContaining(["curve", "path", "coefficients", "guide"]));
+    expect(nodeIds).toHaveLength(4);
+    expect(result.stage.nodes.find((node) => node.id === "path")).toMatchObject({ layoutRole: "comparison", target: "curve" });
+    expect(result.stage.nodes.find((node) => node.id === "coefficients")).toMatchObject({ layoutRole: "companion", target: "curve" });
+    expect(result.layouts.every((layout) => layout.pass)).toBe(true);
+    expect(diagnostics).not.toContain("out_of_canvas");
+    expect(diagnostics).not.toContain("overlap");
+    expect(diagnostics).not.toContain("anchor_missing");
+    expect(renderResult.keyframeParams.lineTracks["curve:line:0"].length).toBeGreaterThan(0);
+    expect(renderResult.keyframeParams.lineTracks["path:line:0"].length).toBeGreaterThan(0);
+    expect(renderResult.keyframeParams.rectTracks.probe_head.length).toBeGreaterThan(0);
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["curve:line:0", "path:line:0", "probe_head", "guide:text:1"]));
+    expect(frameNames.length).toBe(renderResult.pngFrameCount);
+    expect(renderResult.pngFrameCount).toBeGreaterThan(result.snapshots.length);
+    await expectPngHeader(path.join(output, "frames", frameNames[0]));
+  });
+
+  it("keeps the heatmap diffusion example renderable with before and delta matrices", async () => {
+    const output = await tempOut("onda-example-heatmap-");
+    const result = await runPipeline(path.join(projectRoot, "examples/heatmap-diffusion"), output, { interpolationFrames: 1 });
+    const lottie = await readLottie(output);
+    const renderResult = await readRenderResult(output);
+    const frameNames = (await readdir(path.join(output, "frames"))).sort();
+    const diagnostics = result.layouts.flatMap((layout) => layout.diagnostics.map((diagnostic) => diagnostic.type));
+    const nodeIds = result.stage.nodes.map((node) => node.id);
+    const cellTrackCount = Object.keys(renderResult.keyframeParams.rectTracks).filter((track) => /^c\d+$/.test(track)).length;
+
+    expect(result.snapshots.length).toBeGreaterThanOrEqual(6);
+    expect(nodeIds).toEqual(expect.arrayContaining(["heatmap", "previous", "delta", "active", "guide"]));
+    expect(nodeIds).toHaveLength(5);
+    expect(result.stage.nodes.find((node) => node.id === "previous")).toMatchObject({ layoutRole: "comparison", target: "heatmap" });
+    expect(result.stage.nodes.find((node) => node.id === "delta")).toMatchObject({ layoutRole: "companion", target: "heatmap" });
+    expect(result.stage.nodes.find((node) => node.id === "active")).toMatchObject({ layoutRole: "annotation" });
+    expect(result.layouts.every((layout) => layout.pass)).toBe(true);
+    expect(diagnostics).not.toContain("out_of_canvas");
+    expect(diagnostics).not.toContain("overlap");
+    expect(diagnostics).not.toContain("anchor_missing");
+    expect(cellTrackCount).toBe(27);
+    expect(renderResult.keyframeParams.pathTracks["active:path:0"].length).toBeGreaterThan(0);
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["active:path:0", "active:text:1", "guide:text:1"]));
+    expect(frameNames.length).toBe(renderResult.pngFrameCount);
+    await expectPngHeader(path.join(output, "frames", frameNames[0]));
+  });
+
   it("keeps the emit Newton sqrt example renderable through orchestrator validation", async () => {
     const program = JSON.parse(await readFile(path.join(projectRoot, "examples/emit-newton-sqrt/program.json"), "utf8")) as unknown;
     const result = renderGeneration(program, { allowEmit: true, interpolationFrames: 1 });

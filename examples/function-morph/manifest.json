@@ -1,0 +1,17 @@
+{
+  "beat": 6,
+  "canvas": { "width": 1180, "height": 680, "background": "#111827" },
+  "spaces": [
+    { "id": "plot", "adapter": "cartesian2d", "config": { "xRange": [-3.2, 3.2], "yRange": [-4, 7] } }
+  ],
+  "items": [
+    { "id": "curve", "kind": "plot/Curve", "role": "subject", "space": "plot", "bind": "snapshot.curve", "style": { "stroke": "#38bdf8", "axis": "#334155" } },
+    { "id": "path", "kind": "plot/Trajectory", "role": { "comparison": "curve" }, "space": "plot", "bind": "snapshot.path", "style": { "stroke": "#f97316", "fill": "#facc15", "cellId": "probe_head" } },
+    { "id": "coefficients", "kind": "trace/Array1D", "role": { "companion": "curve" }, "bind": "snapshot.coefficients", "style": { "fill": "#22c55e" } },
+    { "id": "guide", "kind": "narrator", "role": "overlay" }
+  ],
+  "script": [
+    { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "The sampled function bends as coefficients change." } }] },
+    { "at": 4, "do": [{ "verb": "say", "target": "guide", "args": { "text": "A probe trajectory follows the newest function samples." } }] }
+  ]
+}

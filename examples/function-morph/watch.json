@@ -1,0 +1,17 @@
+{
+  "variables": {
+    "x": { "component": "plot/Point" },
+    "y": { "component": "plot/Point" },
+    "curve": { "component": "plot/Curve", "x": "x", "y": "y" },
+    "probeX": { "component": "plot/Point" },
+    "probeY": { "component": "plot/Point" },
+    "path": { "component": "plot/Trajectory", "x": "probeX", "y": "probeY" },
+    "coefficients": { "component": "Array1D", "identity": "by_index" }
+  },
+  "sampling": {
+    "strategy": "every_nth",
+    "targets": ["curve", "path", "coefficients"],
+    "n": 1
+  },
+  "scope": { "entry": "functionMorph" }
+}

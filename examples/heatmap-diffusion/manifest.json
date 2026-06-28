@@ -1,0 +1,15 @@
+{
+  "beat": 5,
+  "canvas": { "width": 1180, "height": 680, "background": "#111827" },
+  "items": [
+    { "id": "heatmap", "kind": "trace/Array2D", "role": "subject", "bind": "snapshot.heat", "style": { "fill": "#f97316", "columns": 3 } },
+    { "id": "previous", "kind": "trace/Array2D", "role": { "comparison": "heatmap" }, "bind": "snapshot.previous", "style": { "fill": "#38bdf8", "columns": 3 } },
+    { "id": "delta", "kind": "trace/Array2D", "role": { "companion": "heatmap" }, "bind": "snapshot.delta", "style": { "fill": "#22c55e", "columns": 3 } },
+    { "id": "active", "kind": "trace/Pointer", "role": { "annotation": "heatmap" }, "bind": "snapshot.active", "style": { "label": "cell", "fill": "#facc15" } },
+    { "id": "guide", "kind": "narrator", "role": "overlay" }
+  ],
+  "script": [
+    { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "A heatmap cell diffuses toward its neighbors." } }] },
+    { "at": 3, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Previous and delta matrices stay attached to the active field." } }] }
+  ]
+}

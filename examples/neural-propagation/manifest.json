@@ -1,0 +1,14 @@
+{
+  "beat": 5,
+  "canvas": { "width": 1180, "height": 680, "background": "#0f172a" },
+  "items": [
+    { "id": "activations", "kind": "trace/Array1D", "role": "subject", "bind": "snapshot.activations", "style": { "fill": "#38bdf8" } },
+    { "id": "weights", "kind": "trace/Array2D", "role": { "companion": "activations" }, "bind": "snapshot.weights", "style": { "fill": "#34d399", "columns": 3 } },
+    { "id": "layer", "kind": "trace/Pointer", "role": { "indicator": "activations" }, "bind": "snapshot.layer", "style": { "label": "layer", "fill": "#f59e0b" } },
+    { "id": "guide", "kind": "narrator", "role": "overlay" }
+  ],
+  "script": [
+    { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Activation moves through a small network while weights update." } }] },
+    { "at": 3, "do": [{ "verb": "say", "target": "guide", "args": { "text": "The pointer stays anchored to the active layer." } }] }
+  ]
+}

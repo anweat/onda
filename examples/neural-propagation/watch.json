@@ -1,0 +1,12 @@
+{
+  "variables": {
+    "activations": { "component": "Array1D", "identity": "by_index" },
+    "weights": { "component": "Array2D", "identity": "by_index" },
+    "layer": { "component": "Pointer", "into": "activations", "label": "layer" }
+  },
+  "sampling": {
+    "strategy": "on_write",
+    "targets": ["activations", "weights", "layer"]
+  },
+  "scope": { "entry": "neuralPropagation" }
+}

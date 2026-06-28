@@ -1,0 +1,13 @@
+{
+  "variables": {
+    "heat": { "component": "Array2D", "identity": "by_index" },
+    "previous": { "component": "Array2D", "identity": "by_index" },
+    "delta": { "component": "Array2D", "identity": "by_index" },
+    "active": { "component": "Pointer", "into": "heat", "label": "cell" }
+  },
+  "sampling": {
+    "strategy": "on_write",
+    "targets": ["heat", "previous", "delta", "active"]
+  },
+  "scope": { "entry": "heatmapDiffusion" }
+}
