@@ -112,4 +112,44 @@ describe("renderLottie", () => {
     expect(textValues).toContain("3");
     expect(textValues).toContain("Done.");
   });
+
+  it("emits line and simple path layers while reporting unsupported paths", () => {
+    const vectorRecorder: ComponentDefinition = {
+      id: "test/VectorRecorder",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      render: (_data, _style, rect) => ({
+        bbox: rect,
+        ops: [
+          { op: "line", x1: rect.x, y1: rect.y, x2: rect.x + 20, y2: rect.y + 10, stroke: "#38bdf8" },
+          { op: "path", d: `M ${rect.x} ${rect.y} L ${rect.x + 10} ${rect.y} L ${rect.x + 10} ${rect.y + 10} Z`, fill: "#f59e0b" },
+          { op: "path", d: "Q 0 0 10 10", stroke: "#ffffff" },
+        ],
+      }),
+    };
+    const registry = { get: (id: string) => (id === vectorRecorder.id ? vectorRecorder : undefined), all: () => [vectorRecorder] };
+    const snapshots: SnapshotLog = [{ step: 0, line: 1, scope: "s", cells: {}, scalars: {}, events: [] }];
+    const stage: StageIR = {
+      canvas: { width: 320, height: 180, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [{ id: "viz", component: vectorRecorder.id, space: "stage", layoutRole: "subject", style: {} }],
+      timeline: [],
+    };
+    const layout: LayoutResult = { pass: true, rects: { viz: { x: 10, y: 20, w: 100, h: 40 } }, diagnostics: [] };
+
+    const result = renderLottie(snapshots, stage, layout, registry);
+    const lottie = result.lottie as { layers: Array<{ nm: string }> };
+    const params = result.keyframeParams as {
+      lineTracks: Record<string, unknown[]>;
+      pathTracks: Record<string, unknown[]>;
+      unsupportedPaths: unknown[];
+    };
+
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["viz:line:0", "viz:path:1"]));
+    expect(params.lineTracks["viz:line:0"]).toHaveLength(1);
+    expect(params.pathTracks["viz:path:1"]).toHaveLength(1);
+    expect(params.unsupportedPaths).toHaveLength(1);
+  });
 });
