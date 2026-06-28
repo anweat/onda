@@ -3,6 +3,9 @@ import type { ComponentDefinition, LayoutResult, Rect, SnapshotLog, StageIR } fr
 import { createBuiltinRegistry } from "@onda/components";
 import { planCanvasFrames, renderPngFrames } from "./canvas.js";
 
+const POINTER_TEST_CANVAS = { width: 320, height: 180, background: "#111827" } as const;
+const EXPECTED_CENTER_MORPH_THRESHOLD_RATIO = 0.45;
+
 describe("renderPngFrames", () => {
   it("renders one PNG buffer per snapshot", () => {
     const snapshots: SnapshotLog = [
@@ -337,7 +340,7 @@ describe("renderPngFrames", () => {
   });
 
   it("interpolates center movement exactly at the macro threshold", () => {
-    const thresholdShift = Math.hypot(320, 180) * 0.45;
+    const thresholdShift = Math.hypot(POINTER_TEST_CANVAS.width, POINTER_TEST_CANVAS.height) * EXPECTED_CENTER_MORPH_THRESHOLD_RATIO;
     const frames = planPointerFrames(
       { interpolationFrames: 1, easing: "linear" },
       [
@@ -349,6 +352,21 @@ describe("renderPngFrames", () => {
 
     expect(frames).toHaveLength(3);
     expect(pointerXs[1]).toBeCloseTo(20 + thresholdShift / 2);
+  });
+
+  it("cuts center movement just over the macro threshold", () => {
+    const overThresholdShift = Math.hypot(POINTER_TEST_CANVAS.width, POINTER_TEST_CANVAS.height) * EXPECTED_CENTER_MORPH_THRESHOLD_RATIO + 0.001;
+    const frames = planPointerFrames(
+      { interpolationFrames: 1, easing: "linear" },
+      [
+        { pass: true, rects: { ptr_i: { x: 20, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+        { pass: true, rects: { ptr_i: { x: 20 + overThresholdShift, y: 20, w: 20, h: 20 } }, diagnostics: [] },
+      ],
+    );
+    const pointerXs = frames.map((frame) => (frame.drawables.ptr_i.ops[0] as Extract<(typeof frame.drawables.ptr_i.ops)[number], { op: "rect" }>).x);
+
+    expect(frames).toHaveLength(2);
+    expect(pointerXs[1]).toBeCloseTo(20 + overThresholdShift);
   });
 
   it("keeps beat interpolation linear while visual easing is non-linear", () => {
@@ -663,7 +681,7 @@ function planPointerFrames(
     { step: 1, line: 2, scope: "s", cells: {}, scalars: { i: 1 }, events: [] },
   ];
   const stage: StageIR = {
-    canvas: { width: 320, height: 180, background: "#111827" },
+    canvas: POINTER_TEST_CANVAS,
     spaces: [{ id: "stage", adapter: "pixel" }],
     clock: { durationBeats: 2 },
     nodes,
