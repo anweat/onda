@@ -1,0 +1,95 @@
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { renderGeneration } from "@onda/orchestrator";
+import { runPipeline } from "./index.js";
+
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+describe("example smoke regressions", () => {
+  it("keeps the bubble-sort example renderable with array, pointer, and narrator layers", async () => {
+    const output = await tempOut("onda-example-bubble-");
+    const result = await runPipeline(path.join(projectRoot, "examples/bubble-sort"), output, { interpolationFrames: 1 });
+    const lottie = await readLottie(output);
+    const renderResult = await readRenderResult(output);
+    const frameNames = await readdir(path.join(output, "frames"));
+
+    expect(result.snapshots.length).toBeGreaterThan(1);
+    expect(result.stage.nodes.map((node) => node.id)).toEqual(["array", "ptr_i", "guide"]);
+    expect(result.layouts).toHaveLength(result.snapshots.length);
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["c0", "c0:text", "ptr_i:path:0", "ptr_i:text:1", "guide:text:1"]));
+    expect(renderResult.keyframeParams.rectTracks.c0.length).toBeGreaterThan(1);
+    expect(frameNames.length).toBe(renderResult.pngFrameCount);
+    await expectPngHeader(path.join(output, "frames", frameNames[0]));
+  });
+
+  it("keeps the gradient-descent example renderable with trajectory data", async () => {
+    const output = await tempOut("onda-example-gradient-");
+    const result = await runPipeline(path.join(projectRoot, "examples/gradient-descent"), output, { interpolationFrames: 1 });
+    const lottie = await readLottie(output);
+    const renderResult = await readRenderResult(output);
+
+    expect(result.snapshots.length).toBeGreaterThan(1);
+    expect(result.stage.spaces).toEqual(expect.arrayContaining([expect.objectContaining({ adapter: "cartesian2d" })]));
+    expect(result.stage.nodes.map((node) => node.id)).toEqual(["trajectory", "guide"]);
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["trajectory_head", "trajectory:line:0", "guide:text:1"]));
+    expect(renderResult.keyframeParams.lineTracks["trajectory:line:0"].length).toBeGreaterThan(0);
+    expect(renderResult.pngFrameCount).toBeGreaterThan(result.snapshots.length);
+  });
+
+  it("keeps the emit Newton sqrt example renderable through orchestrator validation", async () => {
+    const program = JSON.parse(await readFile(path.join(projectRoot, "examples/emit-newton-sqrt/program.json"), "utf8")) as unknown;
+    const result = renderGeneration(program, { allowEmit: true, interpolationFrames: 1 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const lottie = result.render.lottie as { layers: Array<{ nm: string }> };
+    const keyframes = result.render.keyframeParams as {
+      rectTracks: Record<string, unknown[]>;
+      lineTracks: Record<string, unknown[]>;
+      textTracks: Record<string, unknown[]>;
+    };
+
+    expect(result.validation.snapshots.length).toBeGreaterThan(1);
+    expect(result.validation.stage.nodes.map((node) => node.id)).toEqual(["traj", "guide"]);
+    expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["trajectory_head", "traj:line:0", "guide:text:1"]));
+    expect(keyframes.rectTracks.trajectory_head.length).toBeGreaterThan(1);
+    expect(keyframes.lineTracks["traj:line:0"].length).toBeGreaterThan(0);
+    expect(keyframes.textTracks["guide:text:1"].length).toBeGreaterThan(0);
+    expect(result.pngFrames.length).toBeGreaterThan(result.validation.snapshots.length);
+    expect([...result.pngFrames[0].subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  });
+});
+
+async function tempOut(prefix: string): Promise<string> {
+  const root = await mkdtemp(path.join(tmpdir(), prefix));
+  return path.join(root, "out");
+}
+
+async function readLottie(output: string): Promise<{ layers: Array<{ nm: string }> }> {
+  return JSON.parse(await readFile(path.join(output, "animation.lottie.json"), "utf8")) as { layers: Array<{ nm: string }> };
+}
+
+async function readRenderResult(output: string): Promise<{
+  pngFrameCount: number;
+  keyframeParams: {
+    rectTracks: Record<string, unknown[]>;
+    lineTracks: Record<string, unknown[]>;
+  };
+}> {
+  return JSON.parse(await readFile(path.join(output, "render_result.json"), "utf8")) as {
+    pngFrameCount: number;
+    keyframeParams: {
+      rectTracks: Record<string, unknown[]>;
+      lineTracks: Record<string, unknown[]>;
+    };
+  };
+}
+
+async function expectPngHeader(file: string): Promise<void> {
+  const buffer = await readFile(file);
+  expect([...buffer.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  expect(buffer.length).toBeGreaterThan(100);
+}
