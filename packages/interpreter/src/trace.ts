@@ -75,6 +75,7 @@ export function trace(ops: RWOp[], watch: WatchConfig): SnapshotLog {
       const scope = op.scope;
       while (i < ops.length && ops[i].kind === "init") {
         const init = ops[i] as Extract<RWOp, { kind: "init" }>;
+        if (init.scope !== scope) break;
         containers.set(init.container, {
           ids: init.values.map(() => newId()),
           values: [...init.values],

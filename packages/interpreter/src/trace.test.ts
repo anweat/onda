@@ -154,6 +154,27 @@ describe("trace — 身份追踪与事件提升", () => {
     expect(log[2].cells.right.map((cell) => cell.v)).toEqual([3, 4]);
   });
 
+  it("does not group consecutive container initializations across scope boundaries", () => {
+    const ops: RWOp[] = [
+      { kind: "init", container: "left", values: [1, 2], line: 1, scope: "outer" },
+      { kind: "init", container: "right", values: [3, 4], line: 2, scope: "inner" },
+    ];
+    const log = trace(ops, {
+      variables: {
+        left: { component: "Array1D", identity: "by_value" },
+        right: { component: "Array1D", identity: "by_value" },
+      },
+      sampling: { strategy: "on_write", targets: ["left", "right"] },
+    });
+
+    expect(log).toHaveLength(2);
+    expect(log[0]).toMatchObject({ line: 1, scope: "outer" });
+    expect(log[0].cells.right).toBeUndefined();
+    expect(log[1]).toMatchObject({ line: 2, scope: "inner" });
+    expect(log[1].cells.left.map((cell) => cell.v)).toEqual([1, 2]);
+    expect(log[1].cells.right.map((cell) => cell.v)).toEqual([3, 4]);
+  });
+
   it("by_index 身份绑定槽位：swap 只交换值，不交换 cell id", () => {
     const log = trace(bubbleOps(), byIndexWatch);
     const initialIds = log[0].cells.arr.map((cell) => cell.id);

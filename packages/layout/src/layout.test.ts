@@ -1024,7 +1024,15 @@ describe("layoutStage", () => {
     expect(Object.keys(result.rects).sort()).toEqual(stage.nodes.map((node) => node.id).sort());
     expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
     expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("overlap");
+    const leftGroup = boundingRect([result.rects.left, result.rects.left_cmp]);
+    const companionIsNotBelowTargetGroup =
+      result.rects.left_code.x + result.rects.left_code.w <= leftGroup.x ||
+      result.rects.left_code.x >= leftGroup.x + leftGroup.w ||
+      result.rects.left_code.y + result.rects.left_code.h <= leftGroup.y;
     expect(result.rects.left_cmp.x).toBeGreaterThan(result.rects.left.x);
+    expect(companionIsNotBelowTargetGroup).toBe(true);
+    expect(disjoint(result.rects.left_code, result.rects.left)).toBe(true);
+    expect(disjoint(result.rects.left_code, result.rects.left_cmp)).toBe(true);
     expect(result.rects.trajectory_ref.x).toBeGreaterThan(result.rects.trajectory.x);
     expect(result.rects.orphan_cmp.y + result.rects.orphan_cmp.h).toBeLessThanOrEqual(result.rects.guide.y);
     expect(disjoint(result.rects.ptr_i, result.rects.latest)).toBe(true);
@@ -1077,6 +1085,56 @@ describe("layoutStage", () => {
     expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
     expect(result.rects.array.x).toBe(0);
     expect(result.rects.array.w).toBe(48);
+  });
+
+  it("uses the full canvas at the exact preferred-margin boundary", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 64, height: 64, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "array", component: "trace/Array1D", space: "stage", channel: "arr", layoutRole: "subject", style: {} }],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+      snapshot,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+    expect(result.rects.array).toMatchObject({ x: 0, y: 0, w: 64, h: 64 });
+  });
+
+  it("keeps content and overlay in bounds on extreme aspect ratio canvases", () => {
+    const registry = createBuiltinRegistry();
+    for (const canvas of [
+      { width: 1000, height: 50 },
+      { width: 50, height: 1000 },
+    ]) {
+      const result = layoutStage(
+        {
+          canvas: { ...canvas, background: "#111827" },
+          spaces: [{ id: "stage", adapter: "pixel" }],
+          nodes: [
+            { id: "array", component: "trace/Array1D", space: "stage", channel: "arr", layoutRole: "subject", style: {} },
+            { id: "guide", component: "narrator", space: "stage", layoutRole: "overlay", style: {} },
+          ],
+          timeline: [],
+        },
+        registry,
+        snapshot,
+      );
+
+      expect(result.pass).toBe(true);
+      expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+      expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("overlap");
+      expect(result.rects.array.y + result.rects.array.h).toBeLessThanOrEqual(result.rects.guide.y);
+      for (const rect of Object.values(result.rects)) {
+        expect(rect.x).toBeGreaterThanOrEqual(0);
+        expect(rect.y).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.w).toBeLessThanOrEqual(canvas.width);
+        expect(rect.y + rect.h).toBeLessThanOrEqual(canvas.height);
+      }
+    }
   });
 
   it("clamps oversized overlay requests while leaving a valid content band", () => {
@@ -1199,4 +1257,12 @@ function disjoint(a: Rect, b: Rect): boolean {
   const overlapW = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
   const overlapH = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   return overlapW === 0 || overlapH === 0;
+}
+
+function boundingRect(rects: Rect[]): Rect {
+  const x1 = Math.min(...rects.map((rect) => rect.x));
+  const y1 = Math.min(...rects.map((rect) => rect.y));
+  const x2 = Math.max(...rects.map((rect) => rect.x + rect.w));
+  const y2 = Math.max(...rects.map((rect) => rect.y + rect.h));
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
