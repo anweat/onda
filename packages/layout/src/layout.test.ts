@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDefinition, Snapshot, StageIR } from "@onda/contracts";
 import { createBuiltinRegistry } from "@onda/components";
-import { layoutStage } from "./layout.js";
+import { buildLayoutProblem, generateCandidates, layoutStage, scoreCandidate, selectBestCandidate } from "./layout.js";
 
 describe("layoutStage", () => {
   const stage: StageIR = {
@@ -42,23 +42,91 @@ describe("layoutStage", () => {
   });
 
   it("lays out comparison nodes side by side with the subject", () => {
+    const comparisonStage: StageIR = {
+      canvas: { width: 960, height: 540, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [
+        { id: "left", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+        { id: "right", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "comparison", style: {} },
+      ],
+      timeline: [],
+    };
+    const comparisonSnapshot: Snapshot = {
+      step: 0,
+      line: 1,
+      scope: "s",
+      cells: { a: [{ id: "a0", v: 1 }], b: [{ id: "b0", v: 2 }] },
+      scalars: {},
+      events: [],
+    };
     const result = layoutStage(
-      {
-        canvas: { width: 960, height: 540, background: "#111827" },
-        spaces: [{ id: "stage", adapter: "pixel" }],
-        nodes: [
-          { id: "left", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
-          { id: "right", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "comparison", style: {} },
-        ],
-        timeline: [],
-      },
+      comparisonStage,
       createBuiltinRegistry(),
-      { step: 0, line: 1, scope: "s", cells: { a: [{ id: "a0", v: 1 }], b: [{ id: "b0", v: 2 }] }, scalars: {}, events: [] },
+      comparisonSnapshot,
     );
+    const problem = buildLayoutProblem(comparisonStage, createBuiltinRegistry(), comparisonSnapshot);
+    const candidates = generateCandidates(problem);
 
     expect(result.pass).toBe(true);
     expect(result.rects.left.w).toBe(result.rects.right.w);
     expect(result.rects.right.x).toBeGreaterThan(result.rects.left.x + result.rects.left.w);
+    expect(candidates.map((candidate) => candidate.kind)).toEqual(["comparison-row"]);
+  });
+
+  it("classifies the current hard-coded layout route as a candidate kind", () => {
+    const registry = createBuiltinRegistry();
+    const stageForNodes = (nodes: StageIR["nodes"]): StageIR => ({
+      canvas: { width: 960, height: 540, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes,
+      timeline: [],
+    });
+
+    expect(
+      generateCandidates(
+        buildLayoutProblem(
+          stageForNodes([{ id: "only", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} }]),
+          registry,
+        ),
+      )[0].kind,
+    ).toBe("single-subject");
+    expect(generateCandidates(buildLayoutProblem(stage, registry, snapshot))[0].kind).toBe("subject-with-companion");
+    expect(
+      generateCandidates(
+        buildLayoutProblem(
+          stageForNodes([
+            { id: "a", component: "trace/Array1D", space: "stage", channel: "a", layoutRole: "subject", style: {} },
+            { id: "b", component: "trace/Array1D", space: "stage", channel: "b", layoutRole: "subject", style: {} },
+          ]),
+          registry,
+        ),
+      )[0].kind,
+    ).toBe("multi-subject-grid");
+    expect(
+      generateCandidates(
+        buildLayoutProblem(
+          stageForNodes([{ id: "caption", component: "narrator", space: "stage", channel: "text", layoutRole: "overlay", style: {} }]),
+          registry,
+        ),
+      )[0].kind,
+    ).toBe("overlay-bottom");
+  });
+
+  it("builds problem nodes with registry metadata and scores candidate diagnostics", () => {
+    const registry = createBuiltinRegistry();
+    const problem = buildLayoutProblem(stage, registry, snapshot);
+    const arrayNode = problem.nodes.find((item) => item.node.id === "array");
+    const badCandidate = {
+      kind: "bad",
+      reason: "test",
+      rects: { array: { x: -10, y: 0, w: 10, h: 10 } },
+    };
+    const score = scoreCandidate(problem, badCandidate, registry, snapshot);
+
+    expect(arrayNode).toMatchObject({ componentId: "trace/Array1D", consumes: "Cell[]", hasMeasure: true });
+    expect(score.total).toBeGreaterThan(0);
+    expect(score.penalties).toContain("out_of_canvas");
+    expect(selectBestCandidate([])).toMatchObject({ kind: "empty", rects: {} });
   });
 
   it("places multiple subjects in a grid instead of overlapping full canvas", () => {

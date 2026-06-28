@@ -1,51 +1,158 @@
-import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, Snapshot, StageIR, StageNode } from "@onda/contracts";
+import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, SizeRequest, Snapshot, StageIR, StageNode } from "@onda/contracts";
 
 const MARGIN = 32;
 const GAP = 24;
 const POINTER = { w: 56, h: 44 };
 const OVERLAY_H = 88;
+const DEFAULT_SIZE_REQUEST: SizeRequest = { w: 1, h: 1 };
+
+export interface LayoutSolveState {
+  candidateKind: string;
+  result: LayoutResult;
+}
+
+export interface LayoutProblem {
+  stage: StageIR;
+  canvas: Rect;
+  contentArea: Rect;
+  nodes: LayoutProblemNode[];
+  contentNodes: StageNode[];
+  companionNodes: StageNode[];
+  overlayNodes: StageNode[];
+  anchoredNodes: StageNode[];
+  previous?: LayoutSolveState;
+}
+
+export interface LayoutProblemNode {
+  node: StageNode;
+  componentId: string;
+  consumes?: string;
+  requested: SizeRequest;
+  hasMeasure: boolean;
+}
+
+export interface LayoutCandidate {
+  kind: string;
+  rects: Record<string, Rect>;
+  reason: string;
+}
+
+export interface CandidateScore {
+  total: number;
+  penalties: string[];
+  diagnostics: Diagnostic[];
+}
+
+export interface ScoredLayoutCandidate {
+  candidate: LayoutCandidate;
+  score: CandidateScore;
+}
 
 export function layoutStage(stage: StageIR, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
-  const rects: Record<string, Rect> = {};
-  const diagnostics: Diagnostic[] = [];
+  return solveLayoutProblem(buildLayoutProblem(stage, registry, snapshot), registry, snapshot);
+}
+
+export function buildLayoutProblem(
+  stage: StageIR,
+  registry: ComponentRegistry,
+  _snapshot?: Snapshot,
+  previous?: LayoutSolveState,
+): LayoutProblem {
   const overlayNodes = stage.nodes.filter((node) => node.layoutRole === "overlay");
   const companionNodes = stage.nodes.filter((node) => node.layoutRole === "companion");
+  const anchoredNodes = stage.nodes.filter((node) => node.layoutRole === "indicator" || node.layoutRole === "annotation");
   const contentNodes = stage.nodes.filter(
     (node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation" && node.layoutRole !== "overlay" && node.layoutRole !== "companion",
   );
   const contentH = stage.canvas.height - MARGIN * 2 - (overlayNodes.length > 0 ? OVERLAY_H + GAP : 0);
   const contentArea = { x: MARGIN, y: MARGIN, w: stage.canvas.width - MARGIN * 2, h: contentH };
-  const mainArea = layoutCompanions(companionNodes, contentArea, rects);
-
-  layoutContentNodes(contentNodes, mainArea, rects);
-  layoutGrid(
+  return {
+    stage,
+    canvas: { x: 0, y: 0, w: stage.canvas.width, h: stage.canvas.height },
+    contentArea,
+    nodes: stage.nodes.map((node) => buildLayoutProblemNode(node, registry)),
+    contentNodes,
+    companionNodes,
     overlayNodes,
-    { x: MARGIN, y: stage.canvas.height - MARGIN - OVERLAY_H, w: stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
+    anchoredNodes,
+    previous,
+  };
+}
+
+export function generateCandidates(problem: LayoutProblem): LayoutCandidate[] {
+  const rects: Record<string, Rect> = {};
+  const mainArea = layoutCompanions(problem.companionNodes, problem.contentArea, rects);
+  layoutContentNodes(problem.contentNodes, mainArea, rects);
+  layoutGrid(
+    problem.overlayNodes,
+    { x: MARGIN, y: problem.stage.canvas.height - MARGIN - OVERLAY_H, w: problem.stage.canvas.width - MARGIN * 2, h: OVERLAY_H },
     rects,
   );
+  return [{ kind: candidateKindFor(problem), rects, reason: "Equivalent to the pre-solver hard-coded layout route." }];
+}
 
-  for (const node of stage.nodes.filter((item) => item.layoutRole === "indicator" || item.layoutRole === "annotation")) {
-    rects[node.id] = placeAnchoredNode(node, stage, registry, rects, snapshot, diagnostics);
+export function scoreCandidate(
+  problem: LayoutProblem,
+  candidate: LayoutCandidate,
+  registry: ComponentRegistry,
+  snapshot?: Snapshot,
+): CandidateScore {
+  const diagnostics: Diagnostic[] = [];
+  diagnoseMeasure(problem.stage, registry, candidate.rects, snapshot, diagnostics);
+  diagnoseOverlaps(problem.stage, candidate.rects, diagnostics);
+  diagnoseOutOfCanvas(problem.stage, candidate.rects, diagnostics);
+  return {
+    total: diagnostics.reduce((sum, diagnostic) => sum + (diagnostic.severity === "error" ? 1000 : 1), 0),
+    penalties: diagnostics.map((diagnostic) => diagnostic.type),
+    diagnostics,
+  };
+}
+
+export function selectBestCandidate(scored: ScoredLayoutCandidate[]): LayoutCandidate {
+  if (scored.length === 0) return { kind: "empty", rects: {}, reason: "No layout candidates were generated." };
+  return scored.reduce((best, next) => (next.score.total < best.score.total ? next : best)).candidate;
+}
+
+export function solveLayoutProblem(problem: LayoutProblem, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
+  const candidates = generateCandidates(problem);
+  const selected = selectBestCandidate(candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) })));
+  const rects: Record<string, Rect> = { ...selected.rects };
+  const diagnostics: Diagnostic[] = [];
+
+  for (const node of problem.anchoredNodes) {
+    rects[node.id] = placeAnchoredNode(node, problem.stage, registry, rects, snapshot, diagnostics);
   }
 
-  diagnoseMeasure(stage, registry, rects, snapshot, diagnostics);
-  diagnoseOverlaps(stage, rects, diagnostics);
-  for (const [id, rect] of Object.entries(rects)) {
-    if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > stage.canvas.width || rect.y + rect.h > stage.canvas.height) {
-      diagnostics.push({
-        type: "out_of_canvas",
-        severity: "error",
-        elements: [id],
-        suggestions: ["减少同屏元素数量", "将注释或指针拆到后续 beat 展示"],
-      });
-    }
-  }
+  diagnoseMeasure(problem.stage, registry, rects, snapshot, diagnostics);
+  diagnoseOverlaps(problem.stage, rects, diagnostics);
+  diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
 
   return {
     pass: diagnostics.every((diagnostic) => diagnostic.severity !== "error"),
     rects,
     diagnostics,
   };
+}
+
+function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry): LayoutProblemNode {
+  const component = registry.get(node.component);
+  return {
+    node,
+    componentId: node.component,
+    consumes: component?.consumes,
+    requested: DEFAULT_SIZE_REQUEST,
+    hasMeasure: Boolean(component?.measure),
+  };
+}
+
+function candidateKindFor(problem: LayoutProblem): string {
+  if (problem.companionNodes.length > 0) return "subject-with-companion";
+  const subjects = problem.contentNodes.filter((node) => node.layoutRole === "subject");
+  const comparisons = problem.contentNodes.filter((node) => node.layoutRole === "comparison");
+  if (subjects.length > 0 && comparisons.length > 0) return "comparison-row";
+  if (problem.contentNodes.length > 1) return "multi-subject-grid";
+  if (problem.contentNodes.length === 1) return "single-subject";
+  return "overlay-bottom";
 }
 
 function layoutCompanions(nodes: StageNode[], contentArea: Rect, rects: Record<string, Rect>): Rect {
@@ -183,6 +290,19 @@ function diagnoseOverlaps(stage: StageIR, rects: Record<string, Rect>, diagnosti
         severity: "warning",
         elements: [nodes[i].id, nodes[j].id],
         suggestions: ["减少同屏元素数量", "使用 comparison/companion 角色或拆分 beat"],
+      });
+    }
+  }
+}
+
+function diagnoseOutOfCanvas(stage: StageIR, rects: Record<string, Rect>, diagnostics: Diagnostic[]): void {
+  for (const [id, rect] of Object.entries(rects)) {
+    if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > stage.canvas.width || rect.y + rect.h > stage.canvas.height) {
+      diagnostics.push({
+        type: "out_of_canvas",
+        severity: "error",
+        elements: [id],
+        suggestions: ["减少同屏元素数量", "将注释或指针拆到后续 beat 展示"],
       });
     }
   }
