@@ -120,6 +120,7 @@ describe("example smoke regressions", () => {
     expect(diagnostics).not.toContain("out_of_canvas");
     expect(diagnostics).not.toContain("overlap");
     expect(diagnostics).not.toContain("anchor_missing");
+    expect(diagnostics).not.toContain("layout_switch");
     expect(cellTrackCount).toBe(13);
     expect(renderResult.keyframeParams.pathTracks["layer:path:0"].length).toBeGreaterThan(0);
     expect(renderResult.keyframeParams.textTracks["guide:text:1"].length).toBeGreaterThan(0);
@@ -147,6 +148,7 @@ describe("example smoke regressions", () => {
     expect(diagnostics).not.toContain("out_of_canvas");
     expect(diagnostics).not.toContain("overlap");
     expect(diagnostics).not.toContain("anchor_missing");
+    expect(diagnostics).not.toContain("layout_switch");
     expect(renderResult.keyframeParams.lineTracks["curve:line:0"].length).toBeGreaterThan(0);
     expect(renderResult.keyframeParams.lineTracks["path:line:0"].length).toBeGreaterThan(0);
     expect(renderResult.keyframeParams.rectTracks.probe_head.length).toBeGreaterThan(0);
@@ -176,6 +178,7 @@ describe("example smoke regressions", () => {
     expect(diagnostics).not.toContain("out_of_canvas");
     expect(diagnostics).not.toContain("overlap");
     expect(diagnostics).not.toContain("anchor_missing");
+    expect(diagnostics).not.toContain("layout_switch");
     expect(cellTrackCount).toBe(27);
     expect(renderResult.keyframeParams.pathTracks["active:path:0"].length).toBeGreaterThan(0);
     expect(lottie.layers.map((layer) => layer.nm)).toEqual(expect.arrayContaining(["active:path:0", "active:text:1", "guide:text:1"]));
