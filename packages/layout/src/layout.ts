@@ -112,7 +112,7 @@ export function buildLayoutProblem(
   const contentNodes = stage.nodes.filter(
     (node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation" && node.layoutRole !== "overlay" && node.layoutRole !== "companion",
   );
-  const horizontal = innerAxis(stage.canvas.width);
+  const horizontal = innerAxis(stage.canvas.width, overlayNodes.length > 0 ? OVERLAY_H : 1);
   const vertical = innerAxis(stage.canvas.height, overlayNodes.length > 0 ? OVERLAY_H + GAP + 1 : 1);
   const overlayH = Math.min(
     measureOverlayHeight(stage, registry, snapshot, overlayNodes, horizontal.size, vertical.size),

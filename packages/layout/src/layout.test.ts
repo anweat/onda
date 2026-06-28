@@ -1161,7 +1161,37 @@ describe("layoutStage", () => {
     expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("overlap");
     expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
     expect(result.rects.subject.y + result.rects.subject.h).toBeLessThanOrEqual(result.rects.overlay.y);
+    expect(result.rects.overlay.x).toBe(0);
+    expect(result.rects.overlay.w).toBe(100);
     expect(result.rects.overlay.y + result.rects.overlay.h).toBeLessThanOrEqual(100);
+  });
+
+  it("allows an overlay-only tiny scene to use the available vertical band", () => {
+    const overlayComponent: ComponentDefinition = {
+      id: "test/OverlayOnly",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 120, h: 80 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = { get: (id: string) => (id === overlayComponent.id ? overlayComponent : undefined), all: () => [overlayComponent] };
+    const result = layoutStage(
+      {
+        canvas: { width: 72, height: 72, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "overlay", component: overlayComponent.id, space: "stage", layoutRole: "overlay", style: {} }],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+    expect(result.rects.overlay.x).toBe(0);
+    expect(result.rects.overlay.w).toBe(72);
+    expect(result.rects.overlay.y + result.rects.overlay.h).toBeLessThanOrEqual(72);
   });
 });
 
