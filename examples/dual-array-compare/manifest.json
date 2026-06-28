@@ -1,0 +1,16 @@
+{
+  "beat": 6,
+  "canvas": { "width": 1280, "height": 720, "background": "#111827" },
+  "items": [
+    { "id": "left", "kind": "trace/Array1D", "role": "subject", "bind": "snapshot.left", "style": { "fill": "#38bdf8" } },
+    { "id": "right", "kind": "trace/Array1D", "role": { "comparison": "left" }, "bind": "snapshot.right", "style": { "fill": "#a78bfa" } },
+    { "id": "scratch", "kind": "trace/Array2D", "role": { "companion": "left" }, "bind": "snapshot.scratch", "style": { "fill": "#22c55e" } },
+    { "id": "ptr_i", "kind": "trace/Pointer", "role": { "indicator": "left" }, "bind": "snapshot.i", "style": { "label": "i" } },
+    { "id": "ptr_j", "kind": "trace/Pointer", "role": { "annotation": "right" }, "bind": "snapshot.j", "style": { "label": "j", "fill": "#fb7185" } },
+    { "id": "guide", "kind": "narrator", "role": "overlay" }
+  ],
+  "script": [
+    { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Compare two windows while keeping scratch state visible." } }] },
+    { "at": 3, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Pointers stay anchored to their own comparison targets." } }] }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "variables": {
+    "arr": { "component": "Array1D", "identity": "by_index" }
+  },
+  "sampling": {
+    "strategy": "on_write",
+    "targets": ["arr"]
+  },
+  "scope": { "entry": "tinyOverlay" }
+}

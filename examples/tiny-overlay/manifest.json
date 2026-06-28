@@ -1,0 +1,11 @@
+{
+  "beat": 2,
+  "canvas": { "width": 100, "height": 100, "background": "#111827" },
+  "items": [
+    { "id": "array", "kind": "trace/Array1D", "role": "subject", "bind": "snapshot.arr", "style": { "fill": "#38bdf8", "padding": 4, "gap": 2 } },
+    { "id": "guide", "kind": "narrator", "role": "overlay", "style": { "padding": 4 } }
+  ],
+  "script": [
+    { "at": 0, "do": [{ "verb": "say", "target": "guide", "args": { "text": "Tiny canvas keeps content and overlay in bounds." } }] }
+  ]
+}

@@ -51,6 +51,38 @@ describe("example smoke regressions", () => {
     expect(renderResult.pngFrameCount).toBeGreaterThan(result.snapshots.length);
   });
 
+  it("keeps the dual-array comparison example renderable with grouped roles", async () => {
+    const output = await tempOut("onda-example-dual-array-");
+    const result = await runPipeline(path.join(projectRoot, "examples/dual-array-compare"), output, { interpolationFrames: 1 });
+    const renderResult = await readRenderResult(output);
+    const frameNames = (await readdir(path.join(output, "frames"))).sort();
+    const diagnostics = result.layouts.flatMap((layout) => layout.diagnostics.map((diagnostic) => diagnostic.type));
+
+    expect(result.snapshots.length).toBeGreaterThan(4);
+    expect(result.stage.nodes.map((node) => node.id)).toEqual(["left", "right", "scratch", "ptr_i", "ptr_j", "guide"]);
+    expect(result.stage.nodes.find((node) => node.id === "right")).toMatchObject({ layoutRole: "comparison", target: "left" });
+    expect(result.stage.nodes.find((node) => node.id === "scratch")).toMatchObject({ layoutRole: "companion", target: "left" });
+    expect(result.layouts.every((layout) => layout.pass)).toBe(true);
+    expect(diagnostics).not.toContain("out_of_canvas");
+    expect(diagnostics).not.toContain("overlap");
+    expect(frameNames.length).toBe(renderResult.pngFrameCount);
+    await expectPngHeader(path.join(output, "frames", frameNames[0]));
+  });
+
+  it("keeps the tiny-overlay boundary example inside the canvas", async () => {
+    const output = await tempOut("onda-example-tiny-overlay-");
+    const result = await runPipeline(path.join(projectRoot, "examples/tiny-overlay"), output, { interpolationFrames: 1 });
+    const renderResult = await readRenderResult(output);
+    const diagnostics = result.layouts.flatMap((layout) => layout.diagnostics.map((diagnostic) => diagnostic.type));
+
+    expect(result.stage.canvas).toMatchObject({ width: 100, height: 100 });
+    expect(result.stage.nodes.map((node) => node.id)).toEqual(["array", "guide"]);
+    expect(result.layouts.every((layout) => layout.pass)).toBe(true);
+    expect(diagnostics).not.toContain("out_of_canvas");
+    expect(diagnostics).not.toContain("overlap");
+    expect(renderResult.pngFrameCount).toBeGreaterThan(0);
+  });
+
   it("keeps the emit Newton sqrt example renderable through orchestrator validation", async () => {
     const program = JSON.parse(await readFile(path.join(projectRoot, "examples/emit-newton-sqrt/program.json"), "utf8")) as unknown;
     const result = renderGeneration(program, { allowEmit: true, interpolationFrames: 1 });

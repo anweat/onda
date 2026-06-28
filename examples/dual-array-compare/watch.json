@@ -1,0 +1,14 @@
+{
+  "variables": {
+    "left": { "component": "Array1D", "identity": "by_value" },
+    "right": { "component": "Array1D", "identity": "by_value" },
+    "scratch": { "component": "Array2D", "identity": "by_index" },
+    "i": { "component": "Pointer", "into": "left", "label": "i" },
+    "j": { "component": "Pointer", "into": "right", "label": "j" }
+  },
+  "sampling": {
+    "strategy": "on_write",
+    "targets": ["left", "right", "scratch", "i", "j"]
+  },
+  "scope": { "entry": "compareWindows" }
+}
