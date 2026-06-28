@@ -121,7 +121,9 @@ export function buildLayoutProblem(
     canvas: { x: 0, y: 0, w: stage.canvas.width, h: stage.canvas.height },
     contentArea,
     overlayArea,
-    nodes: stage.nodes.map((node) => buildLayoutProblemNode(node, registry, snapshot, contentArea)),
+    nodes: stage.nodes.map((node) =>
+      buildLayoutProblemNode(node, registry, snapshot, node.layoutRole === "overlay" ? overlayArea : contentArea),
+    ),
     contentNodes,
     companionNodes,
     overlayNodes,

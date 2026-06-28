@@ -847,6 +847,30 @@ describe("layoutStage", () => {
     expect(result.rects.subject.y + result.rects.subject.h + 24).toBeLessThanOrEqual(result.rects.narration.y);
   });
 
+  it("measures overlay problem nodes against the overlay area", () => {
+    const overlayComponent: ComponentDefinition = {
+      id: "test/ConstrainedOverlay",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: (_data, constraint) => ({ w: constraint.maxW, h: constraint.maxH }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = { get: (id: string) => (id === overlayComponent.id ? overlayComponent : undefined), all: () => [overlayComponent] };
+    const problem = buildLayoutProblem(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "narration", component: overlayComponent.id, space: "stage", layoutRole: "overlay", style: {} }],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(problem.nodes[0].requested.h).toBe(problem.overlayArea.h);
+  });
+
   it("falls back near the target when an anchor is missing", () => {
     const result = layoutStage(
       {
