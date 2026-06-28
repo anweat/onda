@@ -129,6 +129,178 @@ describe("layoutStage", () => {
     expect(selectBestCandidate([])).toMatchObject({ kind: "empty", rects: {} });
   });
 
+  it("uses measure requests for scoring while defaulting unmeasured components", () => {
+    const measuredComponent: ComponentDefinition = {
+      id: "test/Measured",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 300, h: 180 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const unmeasuredComponent: ComponentDefinition = {
+      id: "test/Unmeasured",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === measuredComponent.id ? measuredComponent : id === unmeasuredComponent.id ? unmeasuredComponent : undefined),
+      all: () => [measuredComponent, unmeasuredComponent],
+    };
+    const measuredStage: StageIR = {
+      canvas: { width: 640, height: 360, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [{ id: "panel", component: measuredComponent.id, space: "stage", layoutRole: "subject", style: {} }],
+      timeline: [],
+    };
+    const measuredProblem = buildLayoutProblem(measuredStage, registry);
+    const cramped = { kind: "cramped", reason: "test", rects: { panel: { x: 32, y: 32, w: 80, h: 40 } } };
+    const roomy = { kind: "roomy", reason: "test", rects: { panel: { x: 32, y: 32, w: 360, h: 220 } } };
+    const selected = selectBestCandidate([
+      { candidate: cramped, score: scoreCandidate(measuredProblem, cramped, registry) },
+      { candidate: roomy, score: scoreCandidate(measuredProblem, roomy, registry) },
+    ]);
+
+    expect(measuredProblem.nodes[0].requested).toMatchObject({ w: 300, h: 180 });
+    expect(selected.kind).toBe("roomy");
+
+    const unmeasuredProblem = buildLayoutProblem(
+      {
+        ...measuredStage,
+        nodes: [{ id: "plain", component: unmeasuredComponent.id, space: "stage", layoutRole: "subject", style: {} }],
+      },
+      registry,
+    );
+    const unmeasuredScore = scoreCandidate(
+      unmeasuredProblem,
+      { kind: "plain", reason: "test", rects: { plain: { x: 32, y: 32, w: 10, h: 10 } } },
+      registry,
+    );
+
+    expect(unmeasuredProblem.nodes[0]).toMatchObject({ requested: { w: 1, h: 1 }, hasMeasure: false });
+    expect(Number.isNaN(unmeasuredScore.total)).toBe(false);
+  });
+
+  it("keeps measure scoring finite for aspect and invalid size requests", () => {
+    const aspectComponent: ComponentDefinition = {
+      id: "test/Aspect",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 120, h: 60, aspect: 2 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const invalidComponent: ComponentDefinition = {
+      id: "test/InvalidMeasure",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: Number.NaN, h: -12, aspect: 0, grow: Number.NaN }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === aspectComponent.id ? aspectComponent : id === invalidComponent.id ? invalidComponent : undefined),
+      all: () => [aspectComponent, invalidComponent],
+    };
+    const aspectProblem = buildLayoutProblem(
+      {
+        canvas: { width: 640, height: 360, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "plot", component: aspectComponent.id, space: "stage", layoutRole: "subject", style: {} }],
+        timeline: [],
+      },
+      registry,
+    );
+    const fittingScore = scoreCandidate(aspectProblem, { kind: "fit", reason: "test", rects: { plot: { x: 32, y: 32, w: 240, h: 120 } } }, registry);
+    const distortedScore = scoreCandidate(
+      aspectProblem,
+      { kind: "distorted", reason: "test", rects: { plot: { x: 32, y: 32, w: 240, h: 60 } } },
+      registry,
+    );
+    const zeroHeightScore = scoreCandidate(
+      aspectProblem,
+      { kind: "zero-height", reason: "test", rects: { plot: { x: 32, y: 32, w: 240, h: 0 } } },
+      registry,
+    );
+
+    expect(fittingScore.total).toBeLessThan(distortedScore.total);
+    expect(Number.isNaN(zeroHeightScore.total)).toBe(false);
+
+    const invalidProblem = buildLayoutProblem(
+      {
+        canvas: { width: 640, height: 360, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "bad", component: invalidComponent.id, space: "stage", layoutRole: "subject", style: {} }],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(invalidProblem.nodes[0].requested).toEqual({ w: 1, h: 1 });
+  });
+
+  it("documents the phase 2 scoring tradeoff between small overlap and severe density loss", () => {
+    const measuredComponent: ComponentDefinition = {
+      id: "test/MeasuredPair",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 160, h: 100 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === measuredComponent.id ? measuredComponent : undefined),
+      all: () => [measuredComponent],
+    };
+    const problem = buildLayoutProblem(
+      {
+        canvas: { width: 640, height: 360, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "left", component: measuredComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "right", component: measuredComponent.id, space: "stage", layoutRole: "comparison", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+    const minorOverlap = scoreCandidate(
+      problem,
+      {
+        kind: "minor-overlap",
+        reason: "test",
+        rects: {
+          left: { x: 32, y: 32, w: 160, h: 100 },
+          right: { x: 150, y: 32, w: 160, h: 100 },
+        },
+      },
+      registry,
+    );
+    const severeDensityLoss = scoreCandidate(
+      problem,
+      {
+        kind: "dense",
+        reason: "test",
+        rects: {
+          left: { x: 32, y: 32, w: 80, h: 50 },
+          right: { x: 220, y: 32, w: 80, h: 50 },
+        },
+      },
+      registry,
+    );
+
+    expect(minorOverlap.total).toBeLessThan(severeDensityLoss.total);
+    expect(minorOverlap.penalties).not.toContain("overlap");
+    expect(severeDensityLoss.penalties).toContain("too_dense");
+  });
+
   it("places multiple subjects in a grid instead of overlapping full canvas", () => {
     const result = layoutStage(
       {

@@ -55,7 +55,7 @@ export function layoutStage(stage: StageIR, registry: ComponentRegistry, snapsho
 export function buildLayoutProblem(
   stage: StageIR,
   registry: ComponentRegistry,
-  _snapshot?: Snapshot,
+  snapshot?: Snapshot,
   previous?: LayoutSolveState,
 ): LayoutProblem {
   const overlayNodes = stage.nodes.filter((node) => node.layoutRole === "overlay");
@@ -70,7 +70,7 @@ export function buildLayoutProblem(
     stage,
     canvas: { x: 0, y: 0, w: stage.canvas.width, h: stage.canvas.height },
     contentArea,
-    nodes: stage.nodes.map((node) => buildLayoutProblemNode(node, registry)),
+    nodes: stage.nodes.map((node) => buildLayoutProblemNode(node, registry, snapshot, contentArea)),
     contentNodes,
     companionNodes,
     overlayNodes,
@@ -94,15 +94,16 @@ export function generateCandidates(problem: LayoutProblem): LayoutCandidate[] {
 export function scoreCandidate(
   problem: LayoutProblem,
   candidate: LayoutCandidate,
-  registry: ComponentRegistry,
-  snapshot?: Snapshot,
+  _registry: ComponentRegistry,
+  _snapshot?: Snapshot,
 ): CandidateScore {
   const diagnostics: Diagnostic[] = [];
-  diagnoseMeasure(problem.stage, registry, candidate.rects, snapshot, diagnostics);
-  diagnoseOverlaps(problem.stage, candidate.rects, diagnostics);
-  diagnoseOutOfCanvas(problem.stage, candidate.rects, diagnostics);
+  const measurePenalty = diagnoseMeasure(problem, candidate.rects, diagnostics);
+  const overlapPenalty = diagnoseOverlaps(problem.stage, candidate.rects, diagnostics);
+  const overflowPenalty = diagnoseOutOfCanvas(problem.stage, candidate.rects, diagnostics);
+  const hardViolations = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   return {
-    total: diagnostics.reduce((sum, diagnostic) => sum + (diagnostic.severity === "error" ? 1000 : 1), 0),
+    total: 1000 * hardViolations + 200 * overflowPenalty + 120 * overlapPenalty + 80 * measurePenalty,
     penalties: diagnostics.map((diagnostic) => diagnostic.type),
     diagnostics,
   };
@@ -123,9 +124,9 @@ export function solveLayoutProblem(problem: LayoutProblem, registry: ComponentRe
     rects[node.id] = placeAnchoredNode(node, problem.stage, registry, rects, snapshot, diagnostics);
   }
 
-  diagnoseMeasure(problem.stage, registry, rects, snapshot, diagnostics);
-  diagnoseOverlaps(problem.stage, rects, diagnostics);
-  diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
+  void diagnoseMeasure(problem, rects, diagnostics);
+  void diagnoseOverlaps(problem.stage, rects, diagnostics);
+  void diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
 
   return {
     pass: diagnostics.every((diagnostic) => diagnostic.severity !== "error"),
@@ -134,14 +135,22 @@ export function solveLayoutProblem(problem: LayoutProblem, registry: ComponentRe
   };
 }
 
-function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry): LayoutProblemNode {
+function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, snapshot: Snapshot | undefined, contentArea: Rect): LayoutProblemNode {
   const component = registry.get(node.component);
+  const hasMeasure = Boolean(component?.measure);
   return {
     node,
     componentId: node.component,
     consumes: component?.consumes,
-    requested: DEFAULT_SIZE_REQUEST,
-    hasMeasure: Boolean(component?.measure),
+    requested: hasMeasure
+      ? normalizeSizeRequest(
+          component?.measure?.(readNodeData(node, snapshot), {
+            maxW: Math.max(1, contentArea.w),
+            maxH: Math.max(1, contentArea.h),
+          }),
+        )
+      : DEFAULT_SIZE_REQUEST,
+    hasMeasure,
   };
 }
 
@@ -253,29 +262,26 @@ function placeAnchoredNode(
   return placeAtPoint(anchor.point, stage);
 }
 
-function diagnoseMeasure(
-  stage: StageIR,
-  registry: ComponentRegistry,
-  rects: Record<string, Rect>,
-  snapshot: Snapshot | undefined,
-  diagnostics: Diagnostic[],
-): void {
-  for (const node of stage.nodes) {
-    const rect = rects[node.id];
-    const component = registry.get(node.component);
-    if (!rect || !component?.measure) continue;
-    const requested = component.measure(readNodeData(node, snapshot), { maxW: rect.w, maxH: rect.h });
+function diagnoseMeasure(problem: LayoutProblem, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {
+  let penalty = 0;
+  for (const item of problem.nodes) {
+    const rect = rects[item.node.id];
+    if (!rect || !item.hasMeasure) continue;
+    const requested = item.requested;
+    penalty += measurePenalty(requested, rect);
     if (requested.w <= rect.w && requested.h <= rect.h) continue;
     diagnostics.push({
       type: "too_dense",
       severity: "warning",
-      elements: [node.id],
+      elements: [item.node.id],
       suggestions: ["减少同屏元素数量", "将该组件拆到单独 beat 或增大画布"],
     });
   }
+  return penalty;
 }
 
-function diagnoseOverlaps(stage: StageIR, rects: Record<string, Rect>, diagnostics: Diagnostic[]): void {
+function diagnoseOverlaps(stage: StageIR, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {
+  let penalty = 0;
   const nodes = stage.nodes.filter((node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation");
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
@@ -284,7 +290,10 @@ function diagnoseOverlaps(stage: StageIR, rects: Record<string, Rect>, diagnosti
       if (!a || !b) continue;
       const overlap = overlapArea(a, b);
       const minArea = Math.min(a.w * a.h, b.w * b.h);
-      if (minArea <= 0 || overlap / minArea <= 0.3) continue;
+      if (minArea <= 0) continue;
+      const overlapRatio = overlap / minArea;
+      penalty += overlapRatio;
+      if (overlapRatio <= 0.3) continue;
       diagnostics.push({
         type: "overlap",
         severity: "warning",
@@ -293,10 +302,13 @@ function diagnoseOverlaps(stage: StageIR, rects: Record<string, Rect>, diagnosti
       });
     }
   }
+  return penalty;
 }
 
-function diagnoseOutOfCanvas(stage: StageIR, rects: Record<string, Rect>, diagnostics: Diagnostic[]): void {
+function diagnoseOutOfCanvas(stage: StageIR, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {
+  let penalty = 0;
   for (const [id, rect] of Object.entries(rects)) {
+    penalty += overflowPenalty(stage, rect);
     if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > stage.canvas.width || rect.y + rect.h > stage.canvas.height) {
       diagnostics.push({
         type: "out_of_canvas",
@@ -306,6 +318,40 @@ function diagnoseOutOfCanvas(stage: StageIR, rects: Record<string, Rect>, diagno
       });
     }
   }
+  return penalty;
+}
+
+function normalizeSizeRequest(request: SizeRequest | undefined): SizeRequest {
+  if (!request) return DEFAULT_SIZE_REQUEST;
+  const normalized: SizeRequest = {
+    w: positiveFinite(request.w, DEFAULT_SIZE_REQUEST.w),
+    h: positiveFinite(request.h, DEFAULT_SIZE_REQUEST.h),
+  };
+  if (request.grow !== undefined && Number.isFinite(request.grow)) normalized.grow = request.grow;
+  if (request.aspect !== undefined && Number.isFinite(request.aspect) && request.aspect > 0) normalized.aspect = request.aspect;
+  return normalized;
+}
+
+function measurePenalty(requested: SizeRequest, rect: Rect): number {
+  const widthDeficit = requested.w > 0 ? Math.max(0, requested.w - rect.w) / requested.w : 0;
+  const heightDeficit = requested.h > 0 ? Math.max(0, requested.h - rect.h) / requested.h : 0;
+  const aspectPenalty = requested.aspect && rect.h > 0 ? Math.abs(rect.w / rect.h - requested.aspect) / requested.aspect : 0;
+  return widthDeficit + heightDeficit + aspectPenalty;
+}
+
+function overflowPenalty(stage: StageIR, rect: Rect): number {
+  const overflowLeft = Math.max(0, -rect.x);
+  const overflowTop = Math.max(0, -rect.y);
+  const overflowRight = Math.max(0, rect.x + rect.w - stage.canvas.width);
+  const overflowBottom = Math.max(0, rect.y + rect.h - stage.canvas.height);
+  return (
+    (overflowLeft + overflowRight) / Math.max(1, stage.canvas.width) +
+    (overflowTop + overflowBottom) / Math.max(1, stage.canvas.height)
+  );
+}
+
+function positiveFinite(value: number, fallback: number): number {
+  return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
 function overlapArea(a: Rect, b: Rect): number {
