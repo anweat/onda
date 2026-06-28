@@ -71,16 +71,14 @@ export function trace(ops: RWOp[], watch: WatchConfig): SnapshotLog {
     const op = ops[i];
 
     if (op.kind === "init") {
-      let line = op.line;
-      let scope = op.scope;
+      const line = op.line;
+      const scope = op.scope;
       while (i < ops.length && ops[i].kind === "init") {
         const init = ops[i] as Extract<RWOp, { kind: "init" }>;
         containers.set(init.container, {
           ids: init.values.map(() => newId()),
           values: [...init.values],
         });
-        line = init.line;
-        scope = init.scope;
         i++;
       }
       // 初始帧：连续声明的 watched containers 一起出现，避免首帧缺少 comparison/companion 数据。
