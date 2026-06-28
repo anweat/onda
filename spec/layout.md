@@ -1,5 +1,8 @@
 # Layout 开发文档
 
+> ⚠️ **MVP 历史规格**：本文记录早期规则布局目标；当前 layout 已有 comparison/grid/measure warning，但仍不是 Round3 计划中的 solver。
+> Round3 layout 接口与契约请以 `../ROUND3_LAYOUT_SOLVER_CONTRACT.md` 为准。
+
 ## MVP 范围
 
 实现 `layoutStage(stage, registry, snapshot?)`，输出 `LayoutResult`。

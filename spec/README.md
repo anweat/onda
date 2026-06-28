@@ -1,5 +1,9 @@
 # Onda MVP 开发文档索引
 
+> ⚠️ **MVP 历史规格**：本目录记录早期垂直切片的执行计划，部分内容已被当前代码超越或替代。
+> 当前事实请以 `../ARCHITECTURE.md`、`../IMPLEMENTATION_STATUS_AUDIT.md` 和 `../ROUND3_LAYOUT_SOLVER_CONTRACT.md` 为准。
+> 本目录暂不作为新增开发任务来源；需要实现的内容必须先进入当前 Round 计划。
+
 这些文档把 `ARCHITECTURE.md` 的端口契约拆成可实现、可测试的模块任务。MVP 的唯一垂直目标是：
 
 `冒泡排序 RWOp/SnapshotLog + Manifest + Array1D/Pointer/CodeListing + Layout + Lottie Renderer + CLI`

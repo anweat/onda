@@ -4,5 +4,6 @@ dist/
 .codegraph/
 .cursor/
 .DS_Store
-runs/
+runs/*
+!runs/.gitignore
 *.log

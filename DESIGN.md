@@ -1,9 +1,31 @@
 # Onda — 设计文档
 
+> **状态声明（2026-06-28）**：本文是 Onda 的远期设计愿景，不是当前实现清单。
+> 当前事实基线以 `ARCHITECTURE.md`、`IMPLEMENTATION_STATUS_AUDIT.md`、Round 开发文档和代码为准。
+> 不应直接从本文抽取实现任务；任何进入开发的内容必须先落到执行级计划和接口契约。
+
 > **Onda**：意大利语"波浪"。一个代码追踪驱动的动画素材生成器。
 > 输入算法代码 + 极简内容清单，输出关键帧素材包，交给专业工具做后期。
 
 ---
+
+## 当前实现状态速览
+
+状态标记：✅ 已实现 / 🟡 部分实现 / 🔶 远期愿景或未实现。
+
+| 章节 | 设计内容 | 当前状态 |
+|------|----------|----------|
+| §1 项目定位 | 代码追踪 + 清单驱动的动画素材生成器 | 🟡 trace/emit + manifest/layout/renderer 已成闭环；几何沙箱、逐步构建仍未实现 |
+| §2 管线总览 | interpreter / geometry / manifest / layout / renderer 全管线 | 🟡 interpreter、manifest、layout、renderer 已实现；geometry 为 🔶 |
+| §3.1 代码插桩引擎 | cell ID、swap/compare、采样、事件 | 🟡 cell ID 与 swap/compare 已实现；5 种采样中仅 `on_write` / `every_nth` 有独立行为 |
+| §3.2 几何构造引擎 | 构造式几何、约束求解、退化检查 | 🔶 未实现，当前没有 `packages/geometry/` |
+| §3.3 内容清单层 | Manifest、At/On、整批与逐步 tool | 🟡 Manifest 与 At/On 已实现；逐步 tool 通道未实现 |
+| §3.4 布局求解器与 SpaceAdapter | measure/arrange、SpaceAdapter、冲突求解 | 🟡 当前是规则布局；`SpaceAdapter` 契约 dormant，无实现/调用 |
+| §3.5 组件库 | 15+/19 个组件、自描述包、card.md 检索 | 🟡 当前 8 个内联组件，其中 4 个端到端验证、4 个仅单测覆盖；自描述包未实现 |
+| §3.6 素材渲染器 | Canvas、Lottie、FLIP、easing、多格式导出 | 🟡 Canvas 与 Lottie DrawOp 子集已实现；完整 Lottie/path morph/关键帧包仍未完成 |
+| §4 预览与迭代 | 预览服务、增量重渲染、逐步构建反馈 | 🔶 产品级预览服务和增量重渲染未实现；CLI 可输出中间产物 |
+| §5 断言与验证 | 数据/结构/布局/运动验证 | 🟡 部分结构校验与 layout 诊断已实现；MoVer 式运动验证未实现 |
+| §6-§9 覆盖矩阵、技术选型、目录、路线图 | 长期路线与初稿结构 | 🔶 作为愿景参考，当前目录和能力以代码为准 |
 
 ## 一、项目定位
 

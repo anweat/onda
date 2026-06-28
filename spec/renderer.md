@@ -1,5 +1,8 @@
 # Renderer 开发文档
 
+> ⚠️ **MVP 历史规格**：本文记录早期 renderer 目标；当前 Canvas/Lottie 已扩展到 Round2 状态，但 Lottie 仍只是 DrawOp 子集而非完整 Bodymovin 后端。
+> 当前事实请以 `../ARCHITECTURE.md` 和 `../IMPLEMENTATION_STATUS_AUDIT.md` 为准。
+
 ## MVP 范围
 
 实现两个输出：

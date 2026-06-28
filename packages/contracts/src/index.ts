@@ -1,7 +1,11 @@
 /**
  * Onda 端口契约 —— 所有跨模块类型的单一来源。
  * 对应 ARCHITECTURE.md §二。改这里需要同步相关模块。
- * 标注：✅ MVP / 🔶 v0.2+
+ * 标注：✅ 已实现 / 🟡 部分实现 / 🔶 未实现或 dormant。
+ *
+ * 约束：
+ * - 本文件只定义跨模块边界；解释器内部读写流 `RWOp` 仍属于 @onda/interpreter 内部类型。
+ * - 外部模块应消费 `SnapshotLog`，不要直接依赖低层 instrumentation 事件。
  */
 
 // ───────────────────────── 基础几何 ─────────────────────────
@@ -33,6 +37,7 @@ export interface WatchConfig {
   variables: Record<string, VarBinding>;
   sampling: SamplingSpec;
   scope?: { entry?: string };
+  /** 🔶 Dormant: 当前 trace/emit 管线尚未消费数据级断言。 */
   assertions?: DataAssertion[];
 }
 
@@ -49,11 +54,18 @@ export interface VarBinding {
 export type SamplingStrategy =
   | "on_write"
   | "every_nth"
+  /** 🔶 Unimplemented: 当前 trace 管线接受该值，但行为等同 on_write。 */
   | "on_external_loop"
+  /** 🔶 Unimplemented: 当前 trace 管线接受该值，但行为等同 on_write。 */
   | "on_event"
+  /** 🔶 Unimplemented: 当前 trace 管线接受该值，但行为等同 on_write。 */
   | "adaptive";
 
 export interface SamplingSpec {
+  /**
+   * ✅ 当前有独立行为：on_write、every_nth。
+   * 🔶 当前仅保留类型入口：on_external_loop、on_event、adaptive。
+   */
   strategy: SamplingStrategy;
   targets?: string[];
   n?: number;
@@ -153,6 +165,7 @@ export interface StageIR {
 
 export interface SpaceNode {
   id: string;
+  /** ✅ pixel/cartesian2d 已使用；🔶 geometry2d 仅为远期契约。 */
   adapter: "pixel" | "cartesian2d" | "geometry2d";
   config?: Record<string, unknown>;
 }
@@ -223,7 +236,14 @@ export interface ComponentRegistry {
   all(): ComponentDefinition[];
 }
 
-// ───────────────────────── 2.6 SpaceAdapter ✅(pixel) ─────────────────────────
+// ───────────────────────── 2.6 SpaceAdapter 🔶 dormant ─────────────────────────
+/**
+ * Dormant / experimental contract.
+ *
+ * 当前没有实现类，也没有 layout/components/renderer 调用者；cartesian2d 投影目前由
+ * SpaceNode.config + components/space.ts helper 完成。未来落地 SpaceAdapter 前应重新审阅
+ * measure/frame/anchor 语义，不把当前接口视为冻结 API。
+ */
 export interface SpaceAdapter {
   measure(content: StageNode[], constraint: SizeConstraint): SizeRequest;
   frame(rect: Rect, content: StageNode[]): void;
@@ -243,7 +263,23 @@ export interface Diagnostic {
     | "out_of_canvas"
     | "annotation_far"
     | "too_dense"
-    | "font_too_small";
+    | "font_too_small"
+    /** 🔶 R3 planned: comparison nodes use incompatible spaces; currently no producer. */
+    | "comparison_space_mismatch"
+    /** 🔶 R3 planned: comparison nodes consume incompatible artifact types/channels; currently no producer. */
+    | "comparison_channel_incompatible"
+    /** 🔶 R3 planned: too many same-scene comparison nodes; currently no producer. */
+    | "comparison_too_many"
+    /** 🔶 R3 planned: comparison nodes request incompatible sizes/aspects; currently no producer. */
+    | "comparison_size_asymmetry"
+    /** 🔶 R3 planned: grid cells are smaller than component requests; currently no producer. */
+    | "grid_cell_too_small"
+    /** 🔶 R3 planned: too many subject nodes for one scene; currently no producer. */
+    | "too_many_subjects"
+    /** 🔶 R3 planned: adjacent frames require macro-layout switch; currently no producer. */
+    | "layout_switch"
+    /** 🔶 R3 planned: anchored node target/anchor is missing; currently no producer. */
+    | "anchor_missing";
   severity: "error" | "warning";
   elements: string[];
   suggestions: string[];
@@ -265,12 +301,25 @@ export interface RenderResult {
   keyframeParams?: object;
 }
 
+// ───────────────────────── 2.8b RenderBackend 🔶 dormant ─────────────────────────
+/**
+ * Dormant renderer abstraction.
+ *
+ * 当前 renderer 使用 `renderLottie()` / `renderPngFrames()` 这类直接函数，没有 RenderBackend
+ * 实现类或调用者。该接口保留为未来后端抽象占位，不是当前已落地架构。
+ */
 export interface RenderBackend {
   id: "lottie" | "canvas";
-  emit(frames: Frame[], stage: StageIR, layout: LayoutResult): RenderResult;
+  emit(frames: Frame[], stage: StageIR, layout: LayoutResult | LayoutResult[]): RenderResult;
 }
 
-// ───────────────────────── 2.9 GeometrySpec 🔶 v0.2 ─────────────────────────
+// ───────────────────────── 2.9 GeometrySpec 🔶 dormant ─────────────────────────
+/**
+ * Dormant / experimental contract.
+ *
+ * Geometry engine is not implemented in the current repo. This shape is a placeholder for future
+ * geometry-to-layout integration, not a stable producer/consumer contract.
+ */
 export interface GeometrySpec {
   points: Record<string, Point>;
   shapes: GeoShape[];

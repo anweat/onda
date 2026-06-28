@@ -1,8 +1,11 @@
 # Components 开发文档
 
+> ⚠️ **MVP 历史规格**：本文记录早期组件切片；当前已注册 8 个内置组件，其中 4 个端到端验证、4 个仅单测覆盖。
+> 当前事实请以 `../ARCHITECTURE.md` 和 `../IMPLEMENTATION_STATUS_AUDIT.md` 为准。
+
 ## MVP 范围
 
-提供内置注册表和三个组件：
+提供内置注册表和四个 MVP 组件：
 
 - `trace/Array1D`
 - `trace/Pointer`

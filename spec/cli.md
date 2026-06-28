@@ -1,5 +1,8 @@
 # CLI 开发文档
 
+> ⚠️ **MVP 历史规格**：本文记录早期 CLI 目标；当前 CLI 已包含 `onda run`、`onda generate`、OpenAI Responses adapter、emit 显式开关和 example smoke 回归。
+> 当前事实请以 `../ARCHITECTURE.md` 和 `../IMPLEMENTATION_STATUS_AUDIT.md` 为准。
+
 ## MVP 范围
 
 实现最小命令：

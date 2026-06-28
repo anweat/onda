@@ -1,5 +1,8 @@
 # Manifest 开发文档
 
+> ⚠️ **MVP 历史规格**：本文记录早期 manifest 编译计划；当前代码已支持 `spaces`、`cartesian2d`、`script.on` 和更完整的引用校验。
+> 当前事实请以 `../ARCHITECTURE.md` 和 `../IMPLEMENTATION_STATUS_AUDIT.md` 为准。
+
 ## MVP 范围
 
 实现纯函数 `compileManifest(manifest): StageIR`。输入是模型可写的语义清单，输出是 layout 和 renderer 共用的 `StageIR`。

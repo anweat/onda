@@ -3,8 +3,8 @@
 > 配套 `DESIGN.md`。DESIGN 管"为什么这么设计"，本文件管"模块边界 + 跨边界类型契约 + 实现思路 + 进度"。
 > 所有跨模块的数据都只走本文件定义的**端口契约**，模块内部实现可自由替换。
 > 契约的权威来源是 `packages/contracts/src/index.ts`；本文件与之保持一致，标注以代码为准。
-> 状态标注：✅ 已实现 / 🟡 部分实现 / 🔶 未实现（规划中）。
-> 当前提交基线：Round1 收口（v0.3 LLM 编排层第一切片 + emit 前端）；Round2 以 `ROUND2_DEVELOPMENT_PLAN.md` 和 `ROUND2_IMPLEMENTATION_SPEC.md` 为执行依据。
+> 状态标注：✅ 已实现 / 🟡 部分实现 / 🔶 未实现或 dormant。
+> 当前提交基线：Round2 收口后的 8 组件垂直闭环；Round3 以 `IMPLEMENTATION_STATUS_AUDIT.md`、`ROUND3_SOLVER_DEVELOPMENT_PLAN.md` 和 `ROUND3_LAYOUT_SOLVER_CONTRACT.md` 为执行依据。
 
 ---
 
@@ -27,7 +27,7 @@
 用户目标 ─orchestrator─▶ algorithm.js + watch + manifest
 
 代码+watch ─interpreter─▶ SnapshotLog ─┐
-                                        ├─▶ renderer ─┬─▶ Lottie (纯数据)
+                                        ├─▶ renderer ─┬─▶ Lottie (DrawOp 子集 JSON)
 Manifest ─manifest─▶ StageIR ─layout─▶ LayoutResult[]─┘            └─▶ PNG 帧 ─(cli, 可选)─▶ mp4
                         ▲                  ▲
                         └─ components (Registry) ─┘
@@ -192,11 +192,19 @@ type DrawOp =
 `cellId` 标在 rect/text 上：renderer 据此把相邻帧的同一身份图元对齐做 FLIP。
 **已注册组件**：`trace/Array1D`、`trace/Array2D`、`trace/Pointer`、`source-listing`、`narrator`、`plot/Curve`、`plot/Trajectory`、`plot/Point`。
 
-### 2.6 SpaceAdapter — 🔶 未实现（当前由组件自持投影）
+**实战覆盖分层**：这 8 个组件是当前稳定产品面，但覆盖强度不同。
+
+| 覆盖层级 | 组件 | 当前含义 |
+|----------|------|----------|
+| 端到端 example + 单测 | `trace/Array1D`、`trace/Pointer`、`narrator`、`plot/Trajectory` | 已被 `examples/bubble-sort`、`examples/gradient-descent`、`examples/emit-newton-sqrt` 路径真实验证 |
+| 仅单测/组件测试 | `source-listing`、`trace/Array2D`、`plot/Curve`、`plot/Point` | 已注册且可渲染，但尚无 manifest example 覆盖 |
+| 远期愿景 | DESIGN 中的 Matrix、Graph、Formula、VectorField、GeometryView 等 | 不属于当前已交付范围 |
+
+### 2.6 SpaceAdapter — 🔶 dormant（当前由组件自持投影）
 
 > **现状**：`SpaceAdapter`（measure/frame/anchor）接口仍在契约里，但**无人实现、无人调用**。
 > cartesian2d 的数据→像素投影目前**写在各 plot 组件内部**，通过传入的 `SpaceNode.config.xRange/yRange` 完成。
-> 这对 2D 够用；待引入 3D / camera-fit / 跨空间标注时再正式落地 adapter，或届时删除本接口。
+> 这对 2D 够用；待引入 3D / camera-fit / 跨空间标注时再重新设计并正式落地 adapter，或届时删除本接口。当前接口不视为冻结 API。
 
 ```ts
 interface SpaceAdapter {
@@ -223,21 +231,20 @@ interface Diagnostic {
 ```
 > renderer 逐帧用 `LayoutResult[]`（每快照一份），并在补间帧对相邻两份做 `interpolateLayout` 线性插值，使 anchored 节点（指针等）平滑移动。
 
-### 2.8 RenderResult / RenderBackend — renderer 输出 ✅
+### 2.8 RenderResult — renderer 输出 ✅；RenderBackend 🔶 dormant
 
 ```ts
 interface RenderResult {
   frameCount: number;
   durationMs: number;
-  lottie?: object;                      // ✅ Lottie JSON（仅含带 cellId 的图元，FLIP 预览）
+  lottie?: object;                      // ✅ Lottie JSON（DrawOp 子集：rect/text/line/simple path）
   pngSequence?: Uint8Array[];           // canvas 后端逐帧 PNG
   keyframeParams?: object;
 }
-interface RenderBackend { id: "lottie" | "canvas"; emit(frames, stage, layout): RenderResult; }
 ```
-> 两个后端：`lottie`（纯数据，cell 位置关键帧）与 `canvas`（@napi-rs/canvas 栅格化出 PNG，支持 `interpolationFrames` 补间）。cli 默认两者都产，mp4 由 ffmpeg 可选编码（缺 ffmpeg 不报错、记 `mp4Error`）。
+> 当前 renderer 使用直接函数：`renderLottie()`（DrawOp 子集序列化，支持 rect/text/line/simple path）与 `renderPngFrames()`（@napi-rs/canvas 栅格化出 PNG，支持 `interpolationFrames` 补间）。两者已支持 `LayoutResult | LayoutResult[]`，逐帧布局用于 indicator/annotation 平滑跟随。contracts 中的 `RenderBackend` 仍是 dormant 后端抽象占位，没有实现者或调用者。cli 默认两条实际路径都产，mp4 由 ffmpeg 可选编码（缺 ffmpeg 不报错、记 `mp4Error`）。
 
-### 2.9 GeometrySpec — geometry → layout 🔶 未实现
+### 2.9 GeometrySpec — geometry → layout 🔶 dormant
 
 ```ts
 interface GeometrySpec {
@@ -247,12 +254,13 @@ interface GeometrySpec {
   freeParams: string[];
 }
 ```
+> 当前没有 geometry 生产者或消费者。该接口是远期占位，不是已冻结的跨模块契约。
 
 ### 2.10 Orchestrator — LLM 输出边界 ✅
 
 `packages/orchestrator` 不绑定具体模型 SDK，只固化模型输出、校验回喂和内存渲染边界：
 
-- `ondaGenerationSchema` / `ondaGenerationTool`：约束模型一次性产出 `algorithmJs + watch + manifest`。
+- `ondaGenerationSchema` / `ondaGenerationTool`：约束模型通过 `generate_onda_program` tool 一次性产出 `algorithmJs + watch + manifest` 或 `emitJs + manifest`。
 - `componentCards` / `goldenExamples` / `selectOrchestrationContext(goal)`：按概念选择 8/8 组件卡片和现有 golden example，供 prompt 或检索注入使用。
 - `validateGeneration(input)`：形状检查 → `traceCode` → `compileManifest` → registry/channel 校验 → layout 诊断；失败统一返回 `GenerationDiagnostic[]`。
 - `generateProgram(goal, llmClient, {maxRetries})`：调用可注入 LLM client，失败时把上一轮结构化诊断回喂重试。
@@ -282,23 +290,27 @@ CLI 侧提供 OpenAI Responses API adapter：`onda generate <goal>` 读取环境
 
 ### 3.3 orchestrator ✅
 - **结构化输出**：JSON schema/tool descriptor 限定生成形态。`mode:"trace"` 走 `algorithmJs`+`WatchConfig`；`mode:"emit"` 走 `emitJs`（无 watch，身份/帧由 viz API 显式控制）。两模式共用 `Manifest`。
-- **上下文选择**：组件卡片描述 artifact、watch 字段、manifest 用法；golden examples 指向 `examples/bubble-sort`、`examples/gradient-descent`、`examples/emit-newton-sqrt`（emit 范例）。`expandConcepts` 做概念共现召回。
+- **上下文选择**：组件卡片描述 artifact、watch 字段、manifest 用法；golden examples 指向 `examples/bubble-sort`、`examples/gradient-descent`、`examples/emit-newton-sqrt`（emit 范例）。`expandConcepts` 做概念共现召回；命中概念时裁剪 cards/examples，无命中时回退全量上下文。
 - **校验回喂**：`validateGeneration()` 按 mode 选 `traceCode`/`traceEmit` 产出快照，再把 trace/manifest/registry/channel/layout 的失败汇总成统一诊断；`generateProgram()` 注入式 `OndaLlmClient` + 失败诊断回喂重试；`renderGeneration()` 把已验证 program 直出 lottie/png。
 
 ### 3.4 components ✅（内联注册，🔶 card.md 检索）
 - Array1D（柱）、Array2D（网格/热力）、Pointer（吸附三角）、CodeListing（源码+逐行）、Narrator（气泡，空文本时隐藏）、plot/Curve·Trajectory·Point（cartesian 投影，`mapCartesianPoint` 读 `space.config`/`style` 的 xRange/yRange）。
 - 带 `cellId` 的 op 参与 FLIP；`plot/Trajectory` 末点有稳定 `cellId`，可用 `style.cellId` 区分多条轨迹。
 
-### 3.5 layout ✅（pixel 规则排布，逐帧）
-- 宏观：subject 占主区、companion 左栏 ~30%、overlay 底栏；anchored（indicator/annotation）读目标组件 `anchors()` 吸附；越界产出 `out_of_canvas` 诊断。
-- 按每个快照各算一份 `LayoutResult`，使指针能逐帧跟随。
+### 3.5 layout 🟡（pixel 规则排布，逐帧；尚非 solver）
+- 当前路由是硬编码分支，不是可组合策略：companion 先占左栏 ~30%，剩余区域给内容节点。
+- 若内容中同时存在 subject 与 comparison，则所有内容节点被强制等列横排；多 subject grid 只在没有 comparison 时触发。
+- overlay 固定底栏；anchored（indicator/annotation）读目标组件 `anchors()` 吸附；越界产出 `out_of_canvas` 诊断。
+- `measure()` 已被调用，但当前只产生 `too_dense` warning，不参与候选选择或空间分配。
+- comparison 当前只有几何等列排布，没有 consumes/space/channel 同构校验，也没有数量上限诊断。
+- 按每个快照各算一份 `LayoutResult`，使指针能逐帧跟随；相邻帧宏观版式稳定性尚未求解。
 
 ### 3.6 renderer ✅
 - **cell FLIP**：相邻帧按 `cellId` 求位移，补间帧把 `to` 图元按 t 拉回 `from`。
 - **布局插值**：`interpolateLayout` 对相邻两份布局线性插值 → anchored 节点平滑移动。
 - **beat 时钟**：`snapshotBeatsFor` 把 `clock.durationBeats` 均匀铺到所有快照（beat=duration·i/(n-1)），`resolveTimeline` 把 `at` 用字面 beat、`on` 查首个命中事件的快照换算成 beat → 旁白按 beat 激活，与快照数解耦。
 - **双快照**：补间帧区分 `visualSnapshot`（FLIP 视觉）/`dataSnapshot`（标签取值）。
-- **绘制/导出**：`@napi-rs/canvas` 出 PNG；`lottie.ts` 出关键帧 JSON。
+- **绘制/导出**：`@napi-rs/canvas` 出 PNG；`lottie.ts` 出 DrawOp 子集关键帧 JSON（rect/text/line/simple path）。Lottie 当前使用硬编码 `FRAME_STEP = 15`，节奏配置化属于后续 renderer polish。
 
 ---
 
@@ -319,19 +331,21 @@ CLI 侧提供 OpenAI Responses API adapter：`onda generate <goal>` 读取环境
 - 数值原型：cartesian2d 空间、plot/Curve·Trajectory·Point、Trajectory 末点稳定 `cellId`、点配对+轨迹累积、`every_nth` 采样、梯度下降 example。
 - 两个端到端 example：`examples/bubble-sort`、`examples/gradient-descent`。
 
-**v0.3（LLM 编排层第一切片）✅ 已开始**
+**v0.3（LLM 编排层第一切片 + Round2 巩固）✅ 已完成当前切片**
 - `@onda/orchestrator`：structured-output schema / function-calling tool descriptor。
 - 8/8 组件卡片 + golden example 元数据 + `selectOrchestrationContext(goal)`，包含排序/数值等基础共现召回。
 - `validateGeneration(input)`：模型产物 → trace/compile/layout 校验 → 结构化诊断。
 - `generateProgram()`：可注入 LLM client + 诊断回喂重试。
 - `renderGeneration()`：已验证 program → Lottie + PNG frame buffers。
 - `onda generate`：OpenAI Responses API adapter + 文件落盘 + 复用 pipeline 出片。
+- Round2 巩固：Lottie 扩展到 DrawOp 子集、renderer easing、layout comparison/grid/measure warning、cartesian helper、example smoke 回归。
 - CI：`pnpm test` + `pnpm build`，确保 vitest 与 `tsc -b` 都跑。
 
 **待办（巩固轮 + 后续）**
 - 🟡 **坐标轴刻度/网格/标签**：cartesian 目前只有零轴。
 - 🔶 **SpaceAdapter 收口**：落地或删除（见 §2.6）。
-- 🔶 **缓动**：插值为线性，缺 ease-in-out。
+- 🟡 **layout solver**：当前仍是规则布局，Round3 第一重点是候选式 solver、measure 评分和 comparison 诊断。
+- 🟡 **Lottie timing**：`FRAME_STEP = 15` 与 `durationMs` 仍硬编码，后续 renderer polish 配置化。
 - 🔶 **更多 LLM provider adapter**：当前 CLI 有 OpenAI Responses adapter；后续可加本地模型/其他 provider。
 - 🔶 几何构造层、card.md 检索、`viz.event()` 显式打点、MoVer 式运动验证。
 
