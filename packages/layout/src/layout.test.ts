@@ -184,7 +184,8 @@ describe("layoutStage", () => {
   });
 
   it("groups targeted comparisons with their own subjects", () => {
-    const result = layoutStage(
+    const registry = createBuiltinRegistry();
+    const problem = buildLayoutProblem(
       {
         canvas: { width: 960, height: 540, background: "#111827" },
         spaces: [{ id: "stage", adapter: "pixel" }],
@@ -196,10 +197,13 @@ describe("layoutStage", () => {
         ],
         timeline: [],
       },
-      createBuiltinRegistry(),
+      registry,
     );
+    const result = solveLayoutProblem(problem, registry);
+    const rowCandidate = generateCandidates(problem).find((candidate) => candidate.kind === "comparison-row");
 
     expect(result.pass).toBe(true);
+    expect(rowCandidate?.rects.a_cmp.x).toBeGreaterThan((rowCandidate?.rects.a.x ?? 0) + (rowCandidate?.rects.a.w ?? 0));
     expect(result.rects.a_cmp.x).toBeLessThan(result.rects.b.x);
     expect(result.rects.b_cmp.x).toBeGreaterThan(result.rects.a_cmp.x);
   });
@@ -386,8 +390,54 @@ describe("layoutStage", () => {
       registry,
     );
     const scored = generateCandidates(problem).map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry) }));
+    const selected = selectBestCandidate(scored);
 
-    expect(selectBestCandidate(scored).kind).toBe("comparison-column");
+    expect(selected.kind).toBe("comparison-column");
+    expect(selected.rects.cmp.y).toBeGreaterThan(selected.rects.base.y + selected.rects.base.h);
+  });
+
+  it("sizes top companion candidates for multi-row companion grids", () => {
+    const companionComponent: ComponentDefinition = {
+      id: "test/CompanionPanel",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 120, h: 100 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const subjectComponent: ComponentDefinition = {
+      id: "test/SubjectPanel",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 240, h: 160 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === companionComponent.id ? companionComponent : id === subjectComponent.id ? subjectComponent : undefined),
+      all: () => [companionComponent, subjectComponent],
+    };
+    const problem = buildLayoutProblem(
+      {
+        canvas: { width: 960, height: 720, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "c0", component: companionComponent.id, space: "stage", layoutRole: "companion", target: "subject", style: {} },
+          { id: "c1", component: companionComponent.id, space: "stage", layoutRole: "companion", target: "subject", style: {} },
+          { id: "c2", component: companionComponent.id, space: "stage", layoutRole: "companion", target: "subject", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+    const topCandidate = generateCandidates(problem).find((candidate) => candidate.kind === "subject-with-companion-top");
+
+    expect(topCandidate?.rects.c0.h).toBeGreaterThanOrEqual(100);
+    expect(topCandidate?.rects.c1.h).toBeGreaterThanOrEqual(100);
+    expect(topCandidate?.rects.c2.h).toBeGreaterThanOrEqual(100);
   });
 
   it("selects an aspect-preserving single subject candidate when it scores better", () => {

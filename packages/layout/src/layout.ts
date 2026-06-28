@@ -351,7 +351,9 @@ function companionExtent(problem: LayoutProblem, nodes: StageNode[], area: Rect,
     .filter((value) => Number.isFinite(value) && value > 0);
   const available = axis === "width" ? area.w : area.h;
   const fallback = Math.floor(available * 0.3);
-  const preferred = requested.length > 0 ? Math.max(...requested) : fallback;
+  const { columns, rows } = gridShape(nodes.length);
+  const trackCount = axis === "width" ? columns : rows;
+  const preferred = requested.length > 0 ? Math.max(...requested) * trackCount + GAP * (trackCount - 1) : fallback;
   return clamp(Math.max(fallback, preferred), 1, Math.max(1, available - GAP - 1));
 }
 
@@ -499,8 +501,7 @@ function layoutGrid(nodes: StageNode[], area: Rect, rects: Record<string, Rect>)
 
 function splitIntoGrid(count: number, area: Rect): Rect[] {
   if (count === 0) return [];
-  const columns = Math.ceil(Math.sqrt(count));
-  const rows = Math.ceil(count / columns);
+  const { columns, rows } = gridShape(count);
   const cellW = Math.max(1, (area.w - GAP * (columns - 1)) / columns);
   const cellH = Math.max(1, (area.h - GAP * (rows - 1)) / rows);
   return Array.from({ length: count }, (_, index) => {
@@ -513,6 +514,11 @@ function splitIntoGrid(count: number, area: Rect): Rect[] {
       h: cellH,
     };
   });
+}
+
+function gridShape(count: number): { columns: number; rows: number } {
+  const columns = Math.ceil(Math.sqrt(count));
+  return { columns, rows: Math.ceil(count / columns) };
 }
 
 function placeAnchoredNode(
