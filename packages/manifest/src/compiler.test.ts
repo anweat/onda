@@ -10,6 +10,7 @@ describe("compileManifest", () => {
       items: [
         { id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" },
         { id: "code", kind: "source-listing", role: { companion: "array" }, bind: "scene.source" },
+        { id: "baseline", kind: "trace/Array1D", role: { comparison: "array" }, bind: "snapshot.other" },
         { id: "ptr_i", kind: "trace/Pointer", role: { indicator: "array.element_0" }, bind: "snapshot.i" },
       ],
       script: [{ at: 0, do: [{ verb: "appear", target: "array" }] }],
@@ -21,7 +22,8 @@ describe("compileManifest", () => {
     expect(stage.spaces).toEqual([{ id: "stage", adapter: "pixel" }]);
     expect(stage.nodes).toMatchObject([
       { id: "array", component: "trace/Array1D", channel: "arr", layoutRole: "subject" },
-      { id: "code", component: "source-listing", channel: "scene.source", layoutRole: "companion" },
+      { id: "code", component: "source-listing", channel: "scene.source", layoutRole: "companion", target: "array" },
+      { id: "baseline", component: "trace/Array1D", channel: "other", layoutRole: "comparison", target: "array" },
       {
         id: "ptr_i",
         component: "trace/Pointer",

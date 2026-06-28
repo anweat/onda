@@ -54,12 +54,14 @@ export function compileManifest(manifest: Manifest): StageIR {
 
 function compileItem(item: ManifestItem): StageNode {
   const role = parseRole(item.role);
+  const target = role.layoutRole === "companion" || role.layoutRole === "comparison" ? role.target : undefined;
   return {
     id: item.id,
     component: item.kind,
     space: item.space ?? "stage",
     channel: item.bind ? parseChannel(item.bind) : undefined,
     layoutRole: role.layoutRole,
+    ...(target ? { target } : {}),
     anchorTo: role.anchorTo,
     style: item.style ?? {},
   };

@@ -184,6 +184,8 @@ export interface StageNode {
   space: string;
   channel?: string;
   layoutRole: LayoutRole;
+  /** Role relationship target for companion/comparison nodes. */
+  target?: string;
   anchorTo?: { node: string; anchor: string };
   style: Record<string, unknown>;
 }
