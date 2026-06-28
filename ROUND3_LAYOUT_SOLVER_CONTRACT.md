@@ -169,9 +169,9 @@ Round3 解释规则：
 
 首批 placement 规则：
 
-- 对目标 anchor 生成 `top/right/bottom/left` 四个候选。
+- 对目标 anchor 生成 `top/right/bottom/left` 方向候选；为避让已放置 anchored 节点，可在同方向追加第二圈候选。
 - 按越界、与已有 rect overlap、离 anchor 距离评分。
-- target 或 anchor 缺失时输出 warning，并给出稳定 fallback rect。
+- target 或 anchor 缺失时输出 `anchor_missing` warning，并给出稳定 fallback rect。
 - 多个 anchored 节点按稳定顺序贪心放置，不做组合爆炸搜索。
 
 ## 9. Diagnostic 约束

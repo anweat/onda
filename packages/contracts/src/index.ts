@@ -261,6 +261,7 @@ export interface Diagnostic {
   type:
     | "overlap"
     | "out_of_canvas"
+    /** 🔶 dormant: reserved for anchors that resolve but are placed too far; currently no producer. */
     | "annotation_far"
     | "too_dense"
     | "font_too_small"
@@ -278,7 +279,7 @@ export interface Diagnostic {
     | "too_many_subjects"
     /** ✅ R3 layout solver: adjacent frames require macro-layout switch. */
     | "layout_switch"
-    /** 🔶 R3 planned: anchored node target/anchor is missing; currently no producer. */
+    /** ✅ R3 layout solver: anchored node target/anchor is missing. */
     | "anchor_missing";
   severity: "error" | "warning";
   elements: string[];

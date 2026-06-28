@@ -538,7 +538,7 @@ describe("layoutStage", () => {
       snapshot,
     );
 
-    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "annotation_far", elements: ["ptr", "array"] })]));
+    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "anchor_missing", elements: ["ptr", "array"] })]));
     expect(result.rects.ptr.x).toBeGreaterThan(result.rects.array.x);
     expect(result.rects.ptr.y).toBeGreaterThanOrEqual(32);
   });
@@ -565,8 +565,47 @@ describe("layoutStage", () => {
       snapshot,
     );
 
-    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "annotation_far", elements: ["ptr"] })]));
+    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "anchor_missing", elements: ["ptr", "missing"] })]));
     expect(result.rects.ptr).not.toMatchObject({ x: 32, y: 32 });
     expect(result.rects.ptr.x).toBeGreaterThan(800);
+  });
+
+  it("greedily places multiple anchored nodes around the same anchor without overlap", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "array", component: "trace/Array1D", space: "stage", channel: "arr", layoutRole: "subject", style: {} },
+          {
+            id: "ptr_a",
+            component: "trace/Pointer",
+            space: "stage",
+            channel: "i",
+            layoutRole: "indicator",
+            anchorTo: { node: "array", anchor: "element_1" },
+            style: {},
+          },
+          {
+            id: "ptr_b",
+            component: "trace/Pointer",
+            space: "stage",
+            channel: "i",
+            layoutRole: "annotation",
+            anchorTo: { node: "array", anchor: "element_1" },
+            style: {},
+          },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+      snapshot,
+    );
+
+    const overlapW = Math.max(0, Math.min(result.rects.ptr_a.x + result.rects.ptr_a.w, result.rects.ptr_b.x + result.rects.ptr_b.w) - Math.max(result.rects.ptr_a.x, result.rects.ptr_b.x));
+    const overlapH = Math.max(0, Math.min(result.rects.ptr_a.y + result.rects.ptr_a.h, result.rects.ptr_b.y + result.rects.ptr_b.h) - Math.max(result.rects.ptr_a.y, result.rects.ptr_b.y));
+
+    expect(result.pass).toBe(true);
+    expect(overlapW === 0 || overlapH === 0).toBe(true);
   });
 });

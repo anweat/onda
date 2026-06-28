@@ -2,6 +2,7 @@ import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, SizeRequest, Sn
 
 const MARGIN = 32;
 const GAP = 24;
+const ANCHOR_GAP = 6;
 const POINTER = { w: 56, h: 44 };
 const OVERLAY_H = 88;
 const DEFAULT_SIZE_REQUEST: SizeRequest = { w: 1, h: 1 };
@@ -265,15 +266,23 @@ function placeAnchoredNode(
   snapshot: Snapshot | undefined,
   diagnostics: Diagnostic[],
 ): Rect {
-  if (!node.anchorTo) return { x: MARGIN, y: MARGIN, w: POINTER.w, h: POINTER.h };
+  if (!node.anchorTo) {
+    diagnostics.push({
+      type: "anchor_missing",
+      severity: "warning",
+      elements: [node.id],
+      suggestions: ["为 indicator/annotation 指定 anchorTo，或改用 overlay/companion 角色"],
+    });
+    return fallbackAnchoredRect(stage);
+  }
   const target = stage.nodes.find((candidate) => candidate.id === node.anchorTo?.node);
   const targetRect = rects[node.anchorTo.node];
   const targetComponent = target ? registry.get(target.component) : undefined;
   if (!target || !targetRect || !targetComponent) {
     diagnostics.push({
-      type: "annotation_far",
+      type: "anchor_missing",
       severity: "warning",
-      elements: [node.id],
+      elements: [node.id, node.anchorTo.node],
       suggestions: ["确认 indicator/annotation 的 target 指向已存在组件"],
     });
     return fallbackAnchoredRect(stage);
@@ -285,15 +294,15 @@ function placeAnchoredNode(
   const anchor = targetComponent.anchors(targetData, targetRect, targetSpace).find((item) => item.name === dynamicAnchor);
   if (!anchor) {
     diagnostics.push({
-      type: "annotation_far",
+      type: "anchor_missing",
       severity: "warning",
       elements: [node.id, target.id],
       suggestions: [`确认目标组件暴露 '${dynamicAnchor}' 锚点`],
     });
-    return placeAtPoint({ x: targetRect.x + targetRect.w / 2, y: targetRect.y + targetRect.h / 2 }, stage);
+    return placeAtPoint({ x: targetRect.x + targetRect.w / 2, y: targetRect.y + targetRect.h / 2 }, stage, rects);
   }
 
-  return placeAtPoint(anchor.point, stage);
+  return placeAtPoint(anchor.point, stage, rects);
 }
 
 function diagnoseLayoutSwitch(problem: LayoutProblem, candidateKind: string, elements: string[], diagnostics: Diagnostic[]): number {
@@ -508,12 +517,52 @@ function overlapArea(a: Rect, b: Rect): number {
   return x * y;
 }
 
-function placeAtPoint(point: { x: number; y: number }, stage: StageIR): Rect {
+function placeAtPoint(point: { x: number; y: number }, stage: StageIR, occupiedRects: Record<string, Rect> = {}): Rect {
+  const candidates = anchoredCandidates(point).map((rawRect) => {
+    const rect = clampRectToCanvas(rawRect, stage);
+    return { rect, score: scoreAnchoredRect(stage, rawRect, rect, occupiedRects, point) };
+  });
+  return candidates
+    .reduce((best, next) => (next.score < best.score ? next : best)).rect;
+}
+
+function anchoredCandidates(point: { x: number; y: number }): Rect[] {
+  const stepX = POINTER.w + ANCHOR_GAP;
+  const stepY = POINTER.h + ANCHOR_GAP;
+  return [
+    { x: point.x - POINTER.w / 2, y: point.y - stepY, w: POINTER.w, h: POINTER.h },
+    { x: point.x + ANCHOR_GAP, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
+    { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP, w: POINTER.w, h: POINTER.h },
+    { x: point.x - stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
+    { x: point.x - POINTER.w / 2, y: point.y - stepY * 2, w: POINTER.w, h: POINTER.h },
+    { x: point.x + ANCHOR_GAP + stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
+    { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP + stepY, w: POINTER.w, h: POINTER.h },
+    { x: point.x - stepX * 2, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h },
+  ];
+}
+
+function scoreAnchoredRect(
+  stage: StageIR,
+  rawRect: Rect,
+  rect: Rect,
+  occupiedRects: Record<string, Rect>,
+  anchor: { x: number; y: number },
+): number {
+  const area = Math.max(1, rect.w * rect.h);
+  const overlapPenalty = Object.values(occupiedRects).reduce((sum, occupied) => sum + overlapArea(rect, occupied) / area, 0);
+  const centerX = rect.x + rect.w / 2;
+  const centerY = rect.y + rect.h / 2;
+  const distancePenalty = Math.hypot(centerX - anchor.x, centerY - anchor.y) / Math.max(1, stage.canvas.width, stage.canvas.height);
+  return 1000 * overflowPenalty(stage, rawRect) + 120 * overlapPenalty + distancePenalty;
+}
+
+function clampRectToCanvas(rect: Rect, stage: StageIR): Rect {
+  const maxX = Math.max(MARGIN, stage.canvas.width - MARGIN - rect.w);
+  const maxY = Math.max(MARGIN, stage.canvas.height - MARGIN - rect.h);
   return {
-    x: clamp(point.x - POINTER.w / 2, MARGIN, stage.canvas.width - MARGIN - POINTER.w),
-    y: clamp(point.y - POINTER.h - 6, MARGIN, stage.canvas.height - MARGIN - POINTER.h),
-    w: POINTER.w,
-    h: POINTER.h,
+    ...rect,
+    x: clamp(rect.x, MARGIN, maxX),
+    y: clamp(rect.y, MARGIN, maxY),
   };
 }
 
