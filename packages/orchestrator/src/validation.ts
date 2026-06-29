@@ -123,6 +123,7 @@ export function validateGeneration(input: unknown, options: GenerationValidation
     return { ok: false, snapshots, stage, diagnostics: [...registryDiagnostics, ...channelDiagnostics] };
   }
 
+  const timelineDiagnostics = validateTimelineTriggers(stage, snapshots);
   const layouts = layoutStageSequence(stage, registry, snapshots);
   const layoutDiagnostics = layouts.flatMap((layout, index) =>
     layout.diagnostics.map((diagnostic): GenerationDiagnostic => ({
@@ -134,10 +135,11 @@ export function validateGeneration(input: unknown, options: GenerationValidation
     })),
   );
   const hasLayoutError = layoutDiagnostics.some((diagnostic) => diagnostic.severity === "error") || layouts.some((layout) => !layout.pass);
+  const diagnostics = [...timelineDiagnostics, ...layoutDiagnostics];
 
   return hasLayoutError
-    ? { ok: false, diagnostics: layoutDiagnostics, snapshots, stage, layouts }
-    : { ok: true, diagnostics: layoutDiagnostics, snapshots, stage, layouts };
+    ? { ok: false, diagnostics, snapshots, stage, layouts }
+    : { ok: true, diagnostics, snapshots, stage, layouts };
 }
 
 function validateShape(input: unknown, options: GenerationValidationOptions): GenerationDiagnostic[] {
@@ -219,6 +221,43 @@ function validateChannels(stage: StageIR, snapshots: SnapshotLog): GenerationDia
       itemId: node.id,
       message: `Item '${node.id}' binds snapshot channel '${node.channel}', but the algorithm/watch output does not produce it.`,
     }));
+}
+
+function validateTimelineTriggers(stage: StageIR, snapshots: SnapshotLog): GenerationDiagnostic[] {
+  return stage.timeline.flatMap((entry, index): GenerationDiagnostic[] => {
+    const trigger = entry.trigger;
+    if (trigger.kind !== "on") return [];
+    const matches = snapshots.filter((snapshot) =>
+      snapshot.events.some((event) => eventMatchesTimelineTrigger(trigger.event, snapshot.scope, event.type)),
+    );
+    if (matches.length === 0) {
+      return [
+        {
+          source: "manifest",
+          code: "event_not_found",
+          severity: "warning",
+          path: `script[${index}].on`,
+          message: `Timeline event '${trigger.event}' did not occur in the generated snapshot log; the action will never activate.`,
+        },
+      ];
+    }
+    if (matches.length > 1) {
+      return [
+        {
+          source: "manifest",
+          code: "event_multiple_matches",
+          severity: "warning",
+          path: `script[${index}].on`,
+          message: `Timeline event '${trigger.event}' occurred on ${matches.length} snapshots; On(event) currently activates on the first occurrence only.`,
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+function eventMatchesTimelineTrigger(trigger: string, scope: string, eventType: string): boolean {
+  return trigger === eventType || trigger === `${scope}.${eventType}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

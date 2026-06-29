@@ -139,6 +139,110 @@ describe("orchestrator", () => {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({ source: "shape", code: "missing_emit" }));
   });
 
+  it("warns when on-event timeline hooks are missing or fire multiple times", () => {
+    const baseProgram = {
+      mode: "emit" as const,
+      emitJs: `
+        viz.array("arr", [1]);
+        viz.event("tick");
+        viz.step();
+        viz.event("tick");
+        viz.step();
+      `,
+      manifest: {
+        items: [
+          { id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" },
+          { id: "narrator", kind: "narrator", role: "overlay" },
+        ],
+        script: [
+          { on: "tick", do: [{ verb: "say", target: "narrator", args: { text: "Tick." } }] },
+          { on: "missing", do: [{ verb: "say", target: "narrator", args: { text: "Missing." } }] },
+        ],
+      },
+    };
+
+    const result = validateGeneration(baseProgram, { allowEmit: true });
+
+    expect(result.ok).toBe(true);
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: "manifest", code: "event_multiple_matches", severity: "warning", path: "script[0].on" }),
+        expect.objectContaining({ source: "manifest", code: "event_not_found", severity: "warning", path: "script[1].on" }),
+      ]),
+    );
+  });
+
+  it("accepts single-match, scoped, and at timeline hooks without event warnings", () => {
+    const result = validateGeneration(
+      {
+        mode: "emit",
+        emitJs: `
+          viz.array("arr", [1]);
+          viz.event("hit");
+          viz.step();
+          viz.event("scoped");
+          viz.step();
+        `,
+        manifest: {
+          items: [{ id: "array", kind: "trace/Array1D", role: "subject", bind: "snapshot.arr" }],
+          script: [
+            { on: "hit", do: [{ verb: "focus", target: "array" }] },
+            { on: "main.scoped", do: [{ verb: "focus", target: "array" }] },
+            { at: 0, do: [{ verb: "focus", target: "array" }] },
+          ],
+        },
+      },
+      { allowEmit: true },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.code.startsWith("event_"))).toEqual([]);
+  });
+
+  it("validates trace-mode scoped on-event hooks", () => {
+    const program = validBubbleProgram();
+    program.manifest.script = [
+      { on: "swap", do: [{ verb: "focus", target: "array" }] },
+      { on: "global.swap", do: [{ verb: "focus", target: "array" }] },
+      { on: "other.swap", do: [{ verb: "focus", target: "array" }] },
+    ];
+
+    const result = validateGeneration(program);
+
+    expect(result.ok).toBe(true);
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.code.startsWith("event_"))).toEqual([
+      expect.objectContaining({ source: "manifest", code: "event_not_found", severity: "warning", path: "script[2].on" }),
+    ]);
+  });
+
+  it("warns when trace-mode on-event hooks match multiple snapshots", () => {
+    const program = validBubbleProgram() as Extract<GeneratedOndaProgram, { algorithmJs: string }>;
+    program.algorithmJs = `
+function bubbleSort(arr) {
+  var i = 0;
+  if (arr[0] > arr[1]) {
+    var first = arr[0];
+    arr[0] = arr[1];
+    arr[1] = first;
+  }
+  if (arr[1] > arr[2]) {
+    var second = arr[1];
+    arr[1] = arr[2];
+    arr[2] = second;
+  }
+}
+bubbleSort([3, 1, 2]);
+`;
+    program.manifest.script = [{ on: "global.swap", do: [{ verb: "focus", target: "array" }] }];
+
+    const result = validateGeneration(program);
+
+    expect(result.ok).toBe(true);
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.code.startsWith("event_"))).toEqual([
+      expect.objectContaining({ source: "manifest", code: "event_multiple_matches", severity: "warning", path: "script[0].on" }),
+    ]);
+  });
+
   it("does not execute emit mode unless explicitly allowed", () => {
     const result = validateGeneration({
       mode: "emit",
