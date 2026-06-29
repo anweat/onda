@@ -299,48 +299,49 @@ Onda 当前不是"15+ 组件/几何求解/完整视频系统"的实现版，而�
 
 这些不是临时代码，已经形成方向，但不能在文档中描述成完整实现。
 
-### 3.1 Layout：规则布局，而非求解器
+### 3.1 Layout：候选式 solver skeleton，仍非通用约束求解器
 
-**状态：半成体系，第三轮重点。**
+**状态：已形成第一版候选/评分/诊断管线，下一轮继续扩主路径候选与分组语义。**
 
 已落实：
 
-- companion 左栏。
-- subject 主区。
-- comparison 并排。
-- 多 subject grid。
-- overlay 底栏。
-- indicator/annotation 锚点吸附。
-- out-of-canvas / overlap / too_dense / annotation_far 诊断。
+- `layoutStage()` 内部已拆成问题构建、候选生成、评分、选择、anchored 放置和公共诊断。
+- `layoutStageSequence()` 已接入 CLI/orchestrator，上一帧 `candidateKind` 参与 `layout_switch` warning/penalty；但该信号目前只参与 layout 诊断/评分，renderer 尚未消费它做 cut/fade。
+- companion 左栏、subject 主区、comparison 并排、多 subject grid、overlay 底栏仍保留为兼容基线。
+- `StageNode.target` 已进入 contracts，compiler 不再丢 companion/comparison target；layout 已按 target 构建 subject/comparison/companion 组。
+- single subject、companion、comparison、多 subject 已有基础备选候选，并输出 `too_many_subjects` warning。
+- indicator/annotation 已有 top/right/bottom/left + 第二圈候选，按越界、overlap、距离与上一帧方向粘滞评分。
+- out-of-canvas / overlap / too_dense / anchor_missing / comparison_* / layout_switch / too_many_subjects 诊断。
 
 非完整点：
 
-- `measure()` 只产生 warning，不影响布局选择。
-- comparison 没有 consumes/space/channel 同构校验（见 §3.9）。
-- 多 subject 不会主动建议拆幕或做候选评分。
-- 逐帧 layout 独立计算，缺少候选稳定性。
-- anchored placement 不是小型求解器，只是单点/简单 fallback。
+- `single-subject`、`subject-with-companion`、`comparison-row` 虽已有备选，但仍缺少足够覆盖真实复杂场景的真竞品候选。
+- `measure()` 已参与评分和 dense 诊断，但尚未系统性参与 companion/overlay/grid 的空间分配。
+- anchored 已进入候选评分，但选中候选后仍会重跑一遍放置与公共诊断，且 `candidate.score.diagnostics` 未被复用，存在冗余和维护风险。
+- anchored 已有方向粘滞，但 renderer 仍可能对翻面后的 rect 做线性插值，需要 cut/fade 或方向感知过渡策略。
+- `grid_cell_too_small` / `annotation_far` 仍是 reserved-but-no-producer，当前事实文档不得把它们列为已实现诊断。
 - **没有使用 DESIGN 声称的 Yoga / Cassowary。** 当前纯手写坐标计算，对复杂布局（嵌套、弹性伸缩）没有支撑。
 
 结论：
 
-- 这是 R3 的主战场。
+- 这是下一轮 layout 迭代的主战场。
 - 不应同时扩组件、做几何引擎、做预览服务。
 
 ### 3.2 `measure()` 协议
 
-**状态：接口存在，消费不足。**
+**状态：接口存在，已进入评分，但尚未充分进入空间分配。**
 
 已落实：
 
 - `SizeRequest` 有 `w/h/grow/aspect`。
 - `Array1D`、`Array2D` 实现了 `measure()`。
 - layout 会调用并产生 dense warning。
+- layout scoring 会使用 `w/h/aspect` 计算候选得分，且对非法/缺失请求做默认值防护。
 
 非完整点：
 
-- 大多数组件没有 `measure()`。
-- `measure()` 不参与区域分配。
+- 大多数组件没有 `measure()`（当前只有 Array1D / Array2D 明确实现，约 6/8 builtin 仍缺）。
+- `measure()` 尚未系统性参与 companion、overlay、grid 列数和 anchored 尺寸分配。
 - 没有 `minW/minH/preferredW/preferredH` 的明确语义。
 
 结论：

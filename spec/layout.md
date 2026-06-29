@@ -1,7 +1,7 @@
 # Layout 开发文档
 
-> ⚠️ **MVP 历史规格**：本文记录早期规则布局目标；当前 layout 已有 comparison/grid/measure warning，但仍不是 Round3 计划中的 solver。
-> Round3 layout 接口与契约请以 `../ROUND3_LAYOUT_SOLVER_CONTRACT.md` 为准。
+> ⚠️ **MVP 历史规格**：本文记录早期规则布局目标，正文中的固定 30% companion、单一路由等规则不是当前实现状态；当前 layout 已有候选式 solver skeleton，但仍不是完整求解器。
+> Round4 layout 接口与开发计划请以 `../ROUND4_LAYOUT_SOLVER_CONTRACT.md` 和 `../ROUND4_LAYOUT_SOLVER_DEVELOPMENT_PLAN.md` 为准；Round3 历史契约见 `../ROUND3_LAYOUT_SOLVER_CONTRACT.md`。
 
 ## MVP 范围
 

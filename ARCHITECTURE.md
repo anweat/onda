@@ -297,13 +297,13 @@ CLI 侧提供 OpenAI Responses API adapter：`onda generate <goal>` 读取环境
 - Array1D（柱）、Array2D（网格/热力）、Pointer（吸附三角）、CodeListing（源码+逐行）、Narrator（气泡，空文本时隐藏）、plot/Curve·Trajectory·Point（cartesian 投影，`mapCartesianPoint` 读 `space.config`/`style` 的 xRange/yRange）。
 - 带 `cellId` 的 op 参与 FLIP；`plot/Trajectory` 末点有稳定 `cellId`，可用 `style.cellId` 区分多条轨迹。
 
-### 3.5 layout 🟡（pixel 规则排布，逐帧；尚非 solver）
-- 当前路由是硬编码分支，不是可组合策略：companion 先占左栏 ~30%，剩余区域给内容节点。
-- 若内容中同时存在 subject 与 comparison，则所有内容节点被强制等列横排；多 subject grid 只在没有 comparison 时触发。
-- overlay 固定底栏；anchored（indicator/annotation）读目标组件 `anchors()` 吸附；越界产出 `out_of_canvas` 诊断。
-- `measure()` 已被调用，但当前只产生 `too_dense` warning，不参与候选选择或空间分配。
-- comparison 当前只有几何等列排布，没有 consumes/space/channel 同构校验，也没有数量上限诊断。
-- 按每个快照各算一份 `LayoutResult`，使指针能逐帧跟随；相邻帧宏观版式稳定性尚未求解。
+### 3.5 layout 🟡（候选式 solver skeleton；仍非通用约束求解器）
+- `layoutStage()` 内部已拆成 `buildLayoutProblem()` → `generateCandidates()` → `scoreCandidate()` → `selectBestCandidate()` → anchored placement → diagnostics；`layoutStageSequence()` 供 CLI/orchestrator 串联上一帧状态。
+- 已有候选：`single-subject`、`single-subject-centered`、`subject-with-companion`、`subject-with-companion-right/top`、`comparison-row`、`comparison-column`、`multi-subject-grid`，以及多 subject 的 `multi-subject-row` / `multi-subject-stack` 备选。
+- `measure()` 已进入候选评分和 `too_dense` 诊断；overlay/tiny canvas 已有自适应带区，但多数区域分配仍是手写规则，measure 尚未系统性参与 companion/grid 分配。
+- `comparison(X)` / `companion(X)` 的 target 已透传到 `StageNode.target`，layout 已按 target 构建 subject/comparison/companion 组；但分组内空间分配仍较粗，主路径候选还不够丰富。
+- anchored（indicator/annotation）已有 top/right/bottom/left + 第二圈候选，按越界、重叠、距离与上一帧方向粘滞评分；但 renderer 对 anchored 翻面仍缺少 cut/fade 过渡策略。
+- `layout_switch` warning/penalty 已用于相邻帧宏观候选稳定性；renderer 仍会对可 morph 的版式做线性布局插值，切换过大时后续需要硬切或淡入淡出策略。
 
 ### 3.6 renderer ✅
 - **cell FLIP**：相邻帧按 `cellId` 求位移，补间帧把 `to` 图元按 t 拉回 `from`。
