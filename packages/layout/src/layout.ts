@@ -233,7 +233,7 @@ function solveLayoutProblemWithState(
 ): { result: LayoutResult; state: LayoutSolveState } {
   const candidates = generateCandidates(problem);
   const scored = candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) }));
-  const selectedScored = selectBestScoredCandidateForProblem(scored, problem.previous?.candidateKind);
+  const selectedScored = selectStableScoredCandidate(scored, problem.previous?.candidateKind);
   const selected = selectedScored.candidate;
   const diagnostics: Diagnostic[] = [];
   const anchored = placeAnchoredNodes(problem, registry, selected.rects, snapshot, diagnostics, problem.previous?.anchoredDirections);
@@ -266,7 +266,7 @@ function selectBestScoredCandidate(scored: ScoredLayoutCandidate[]): ScoredLayou
   return scored.reduce((best, next) => (next.score.total < best.score.total ? next : best));
 }
 
-function selectBestScoredCandidateForProblem(scored: ScoredLayoutCandidate[], previousKind?: string): ScoredLayoutCandidate {
+function selectStableScoredCandidate(scored: ScoredLayoutCandidate[], previousKind?: string): ScoredLayoutCandidate {
   const best = selectBestScoredCandidate(scored);
   if (!previousKind || best.candidate.kind === previousKind) return best;
   const stable = scored.find((item) => item.candidate.kind === previousKind);
@@ -277,7 +277,7 @@ function selectBestScoredCandidateForProblem(scored: ScoredLayoutCandidate[], pr
 }
 
 function isCleanStableScore(score: CandidateScore): boolean {
-  return score.diagnostics.every((diagnostic) => diagnostic.type === "layout_switch" && diagnostic.severity === "warning");
+  return score.diagnostics.length === 0;
 }
 
 function measureOverlayHeight(
@@ -403,11 +403,6 @@ function layoutCompanions(
 ): Rect {
   if (nodes.length === 0) return contentArea;
   const flow = allocateCompanionFlow(problem, nodes, contentArea, placement);
-  if (placement === "top") {
-    layoutGrid(problem, nodes, flow.companionArea, rects);
-    return flow.mainArea;
-  }
-
   layoutGrid(problem, nodes, flow.companionArea, rects);
   return flow.mainArea;
 }
@@ -453,7 +448,8 @@ function companionExtent(problem: LayoutProblem, nodes: StageNode[], area: Rect,
     .filter((value) => Number.isFinite(value) && value > 0);
   const available = axis === "width" ? area.w : area.h;
   const fallback = Math.floor(available * 0.3);
-  const { columns, rows } = gridShape(nodes.length);
+  const columns = selectGridColumns(problem, nodes, area);
+  const rows = Math.ceil(nodes.length / columns);
   const trackCount = axis === "width" ? columns : rows;
   const preferred = measured.length > 0 ? Math.max(...measured) * trackCount + GAP * (trackCount - 1) : fallback;
   return clamp(preferred, 1, Math.max(1, available - GAP - 1));
