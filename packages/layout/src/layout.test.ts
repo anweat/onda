@@ -1149,6 +1149,37 @@ describe("layoutStage", () => {
     expect(overlapW === 0 || overlapH === 0).toBe(true);
   });
 
+  it("sizes anchored annotations from their component measure instead of pointer defaults", () => {
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "array", component: "trace/Array1D", space: "stage", channel: "arr", layoutRole: "subject", style: {} },
+          {
+            id: "note",
+            component: "narrator",
+            space: "stage",
+            layoutRole: "annotation",
+            anchorTo: { node: "array", anchor: "element_1" },
+            style: {},
+          },
+        ],
+        timeline: [],
+      },
+      createBuiltinRegistry(),
+      snapshot,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.note.w).toBeGreaterThan(56);
+    expect(result.rects.note.h).toBeGreaterThan(44);
+    expect(result.rects.note.x).toBeGreaterThanOrEqual(0);
+    expect(result.rects.note.y).toBeGreaterThanOrEqual(0);
+    expect(result.rects.note.x + result.rects.note.w).toBeLessThanOrEqual(960);
+    expect(result.rects.note.y + result.rects.note.h).toBeLessThanOrEqual(540);
+  });
+
   it("adapts a mixed model scene with grouped, ungrouped, anchored, and overlay content", () => {
     const registry = createBuiltinRegistry();
     const stage: StageIR = {

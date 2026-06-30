@@ -673,6 +673,7 @@ function placeAnchoredNode(
   diagnostics: Diagnostic[],
   previousDirection?: AnchorDirection,
 ): AnchoredPlacement {
+  const size = anchoredNodeSize(node, stage, registry, snapshot);
   if (!node.anchorTo) {
     diagnostics.push({
       type: "anchor_missing",
@@ -680,7 +681,7 @@ function placeAnchoredNode(
       elements: [node.id],
       suggestions: ["为 indicator/annotation 指定 anchorTo，或改用 overlay/companion 角色"],
     });
-    return { rect: fallbackAnchoredRect(stage), direction: "fallback", score: 1 };
+    return { rect: fallbackAnchoredRect(stage, size), direction: "fallback", score: 1 };
   }
   const target = stage.nodes.find((candidate) => candidate.id === node.anchorTo?.node);
   const targetRect = rects[node.anchorTo.node];
@@ -692,7 +693,7 @@ function placeAnchoredNode(
       elements: [node.id, node.anchorTo.node],
       suggestions: ["确认 indicator/annotation 的 target 指向已存在组件"],
     });
-    return { rect: fallbackAnchoredRect(stage), direction: "fallback", score: 1 };
+    return { rect: fallbackAnchoredRect(stage, size), direction: "fallback", score: 1 };
   }
 
   const targetData = readNodeData(target, snapshot);
@@ -706,10 +707,10 @@ function placeAnchoredNode(
       elements: [node.id, target.id],
       suggestions: [`确认目标组件暴露 '${dynamicAnchor}' 锚点`],
     });
-    return placeAtPoint({ x: targetRect.x + targetRect.w / 2, y: targetRect.y + targetRect.h / 2 }, stage, rects, previousDirection);
+    return placeAtPoint({ x: targetRect.x + targetRect.w / 2, y: targetRect.y + targetRect.h / 2 }, size, stage, rects, previousDirection);
   }
 
-  return placeAtPoint(anchor.point, stage, rects, previousDirection);
+  return placeAtPoint(anchor.point, size, stage, rects, previousDirection);
 }
 
 function diagnoseLayoutSwitch(problem: LayoutProblem, candidateKind: string, elements: string[], diagnostics: Diagnostic[]): number {
@@ -988,11 +989,12 @@ function overlapArea(a: Rect, b: Rect): number {
 
 function placeAtPoint(
   point: { x: number; y: number },
+  size: { w: number; h: number },
   stage: StageIR,
   occupiedRects: Record<string, Rect> = {},
   preferredDirection?: AnchorDirection,
 ): AnchoredPlacement {
-  const candidates = anchoredCandidates(point).map((candidate) => {
+  const candidates = anchoredCandidates(point, size).map((candidate) => {
     const rect = clampRectToCanvas(candidate.rect, stage);
     return {
       rect,
@@ -1007,18 +1009,18 @@ function placeAtPoint(
   });
 }
 
-function anchoredCandidates(point: { x: number; y: number }): Array<{ direction: AnchorDirection; rect: Rect }> {
-  const stepX = POINTER.w + ANCHOR_GAP;
-  const stepY = POINTER.h + ANCHOR_GAP;
+function anchoredCandidates(point: { x: number; y: number }, size: { w: number; h: number }): Array<{ direction: AnchorDirection; rect: Rect }> {
+  const stepX = size.w + ANCHOR_GAP;
+  const stepY = size.h + ANCHOR_GAP;
   return [
-    { direction: "top", rect: { x: point.x - POINTER.w / 2, y: point.y - stepY, w: POINTER.w, h: POINTER.h } },
-    { direction: "right", rect: { x: point.x + ANCHOR_GAP, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
-    { direction: "bottom", rect: { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP, w: POINTER.w, h: POINTER.h } },
-    { direction: "left", rect: { x: point.x - stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
-    { direction: "far-top", rect: { x: point.x - POINTER.w / 2, y: point.y - stepY * 2, w: POINTER.w, h: POINTER.h } },
-    { direction: "far-right", rect: { x: point.x + ANCHOR_GAP + stepX, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
-    { direction: "far-bottom", rect: { x: point.x - POINTER.w / 2, y: point.y + ANCHOR_GAP + stepY, w: POINTER.w, h: POINTER.h } },
-    { direction: "far-left", rect: { x: point.x - stepX * 2, y: point.y - POINTER.h / 2, w: POINTER.w, h: POINTER.h } },
+    { direction: "top", rect: { x: point.x - size.w / 2, y: point.y - stepY, w: size.w, h: size.h } },
+    { direction: "right", rect: { x: point.x + ANCHOR_GAP, y: point.y - size.h / 2, w: size.w, h: size.h } },
+    { direction: "bottom", rect: { x: point.x - size.w / 2, y: point.y + ANCHOR_GAP, w: size.w, h: size.h } },
+    { direction: "left", rect: { x: point.x - stepX, y: point.y - size.h / 2, w: size.w, h: size.h } },
+    { direction: "far-top", rect: { x: point.x - size.w / 2, y: point.y - stepY * 2, w: size.w, h: size.h } },
+    { direction: "far-right", rect: { x: point.x + ANCHOR_GAP + stepX, y: point.y - size.h / 2, w: size.w, h: size.h } },
+    { direction: "far-bottom", rect: { x: point.x - size.w / 2, y: point.y + ANCHOR_GAP + stepY, w: size.w, h: size.h } },
+    { direction: "far-left", rect: { x: point.x - stepX * 2, y: point.y - size.h / 2, w: size.w, h: size.h } },
   ];
 }
 
@@ -1048,13 +1050,28 @@ function clampRectToCanvas(rect: Rect, stage: StageIR): Rect {
   };
 }
 
-function fallbackAnchoredRect(stage: StageIR): Rect {
+function fallbackAnchoredRect(stage: StageIR, size: { w: number; h: number } = POINTER): Rect {
   return clampRectToCanvas({
-    x: stage.canvas.width - MARGIN - POINTER.w,
+    x: stage.canvas.width - MARGIN - size.w,
     y: MARGIN,
-    w: POINTER.w,
-    h: POINTER.h,
+    w: size.w,
+    h: size.h,
   }, stage);
+}
+
+function anchoredNodeSize(node: StageNode, stage: StageIR, registry: ComponentRegistry, snapshot: Snapshot | undefined): { w: number; h: number } {
+  const maxW = Math.max(1, stage.canvas.width - MARGIN * 2);
+  const maxH = Math.max(1, stage.canvas.height - MARGIN * 2);
+  const request = registry.get(node.component)?.measure?.(readNodeData(node, snapshot), { maxW, maxH });
+  const normalized = normalizeSizeRequest(
+    request ?? { w: POINTER.w, h: POINTER.h, policyX: "fixed", policyY: "fixed" },
+    { maxW, maxH },
+    Boolean(request),
+  );
+  return {
+    w: clamp(normalized.preferredW, 1, maxW),
+    h: clamp(normalized.preferredH, 1, maxH),
+  };
 }
 
 function clampRectAxis(value: number, size: number, canvasSize: number): number {
