@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnBox, leafBox, rowBox } from "./layout-box.js";
+import { columnBox, gridBox, leafBox, rowBox } from "./layout-box.js";
 import { normalizeSizeRequest } from "./size-request.js";
 
 describe("layout boxes", () => {
@@ -98,5 +98,41 @@ describe("layout boxes", () => {
     const result = leaf.allocate({ x: 10, y: 20, w: 200, h: 100 });
 
     expect(result.rects.fixed).toEqual({ x: 70, y: 50, w: 80, h: 40 });
+  });
+
+  it("allocates grid cells from measured track requests", () => {
+    const grid = gridBox(
+      [
+        leafBox("a", normalizeSizeRequest({ w: 80, h: 60, minW: 80, minH: 60 })),
+        leafBox("b", normalizeSizeRequest({ w: 160, h: 60, minW: 160, minH: 60 })),
+        leafBox("c", normalizeSizeRequest({ w: 80, h: 120, minW: 80, minH: 120 })),
+        leafBox("d", normalizeSizeRequest({ w: 160, h: 120, minW: 160, minH: 120 })),
+      ],
+      { columns: 2, gap: 20 },
+    );
+
+    const result = grid.allocate({ x: 0, y: 0, w: 360, h: 260 });
+
+    expect(result.rects.b.w).toBeGreaterThan(result.rects.a.w);
+    expect(result.rects.c.h).toBeGreaterThan(result.rects.a.h);
+    expect(result.rects.d.x).toBeGreaterThan(result.rects.c.x + result.rects.c.w);
+    expect(result.rects.d.y).toBeGreaterThan(result.rects.b.y + result.rects.b.h);
+    expect(result.diagnostics).toHaveLength(0);
+  });
+
+  it("reports grid density when tracks cannot satisfy minimum requests", () => {
+    const grid = gridBox(
+      [
+        leafBox("a", normalizeSizeRequest({ w: 160, h: 120, minW: 160, minH: 120 })),
+        leafBox("b", normalizeSizeRequest({ w: 160, h: 120, minW: 160, minH: 120 })),
+      ],
+      { columns: 2, gap: 20 },
+    );
+
+    const result = grid.allocate({ x: 0, y: 0, w: 180, h: 100 });
+
+    expect(result.rects.a.w).toBeGreaterThan(0);
+    expect(result.rects.b.x + result.rects.b.w).toBeLessThanOrEqual(180);
+    expect(result.diagnostics).toEqual([expect.objectContaining({ type: "too_dense", elements: ["a", "b"] })]);
   });
 });

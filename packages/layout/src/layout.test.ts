@@ -396,6 +396,76 @@ describe("layoutStage", () => {
     expect(selected.rects.cmp.y).toBeGreaterThan(selected.rects.base.y + selected.rects.base.h);
   });
 
+  it("allocates comparison rows from measured requests instead of equal columns", () => {
+    const compactComponent: ComponentDefinition = {
+      id: "test/CompactMeasured",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 160, h: 120, minW: 140, minH: 100 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const wideComponent: ComponentDefinition = {
+      id: "test/WideMeasured",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 440, h: 120, minW: 360, minH: 100 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) => (id === compactComponent.id ? compactComponent : id === wideComponent.id ? wideComponent : undefined),
+      all: () => [compactComponent, wideComponent],
+    };
+    const problem = buildLayoutProblem(
+      {
+        canvas: { width: 760, height: 360, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "compact", component: compactComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "wide", component: wideComponent.id, space: "stage", layoutRole: "comparison", target: "compact", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+    const rowCandidate = generateCandidates(problem).find((candidate) => candidate.kind === "comparison-row")!;
+
+    expect(rowCandidate.rects.wide.w).toBeGreaterThan(rowCandidate.rects.compact.w);
+    expect(rowCandidate.rects.wide.w).toBeGreaterThanOrEqual(360);
+    expect(rowCandidate.rects.compact.w).toBeGreaterThanOrEqual(140);
+  });
+
+  it("chooses measured grid tracks that keep short wide scenes usable", () => {
+    const panelComponent: ComponentDefinition = {
+      id: "test/MeasuredPanel",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 240, h: 120, minW: 200, minH: 110 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = { get: (id: string) => (id === panelComponent.id ? panelComponent : undefined), all: () => [panelComponent] };
+    const result = layoutStage(
+      {
+        canvas: { width: 1080, height: 240, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: ["a", "b", "c"].map((id) => ({ id, component: panelComponent.id, space: "stage", layoutRole: "subject" as const, style: {} })),
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("too_dense");
+    expect(result.rects.a.y).toBe(result.rects.b.y);
+    expect(result.rects.b.y).toBe(result.rects.c.y);
+    expect(result.rects.c.x).toBeGreaterThan(result.rects.b.x + result.rects.b.w);
+  });
+
   it("sizes top companion candidates for multi-row companion grids", () => {
     const companionComponent: ComponentDefinition = {
       id: "test/CompanionPanel",

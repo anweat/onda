@@ -1,5 +1,5 @@
 import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, SizeRequest, Snapshot, SnapshotLog, StageIR, StageNode } from "@onda/contracts";
-import { columnBox, leafBox, rowBox } from "./layout-box.js";
+import { columnBox, gridBox, leafBox, rowBox } from "./layout-box.js";
 import { normalizeSizeRequest, toLegacySizeRequest } from "./size-request.js";
 
 const MARGIN = 32;
@@ -233,7 +233,7 @@ function solveLayoutProblemWithState(
 ): { result: LayoutResult; state: LayoutSolveState } {
   const candidates = generateCandidates(problem);
   const scored = candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) }));
-  const selectedScored = selectBestScoredCandidate(scored);
+  const selectedScored = selectBestScoredCandidateForProblem(scored, problem.previous?.candidateKind);
   const selected = selectedScored.candidate;
   const diagnostics: Diagnostic[] = [];
   const anchored = placeAnchoredNodes(problem, registry, selected.rects, snapshot, diagnostics, problem.previous?.anchoredDirections);
@@ -264,6 +264,20 @@ function selectBestScoredCandidate(scored: ScoredLayoutCandidate[]): ScoredLayou
     };
   }
   return scored.reduce((best, next) => (next.score.total < best.score.total ? next : best));
+}
+
+function selectBestScoredCandidateForProblem(scored: ScoredLayoutCandidate[], previousKind?: string): ScoredLayoutCandidate {
+  const best = selectBestScoredCandidate(scored);
+  if (!previousKind || best.candidate.kind === previousKind) return best;
+  const stable = scored.find((item) => item.candidate.kind === previousKind);
+  if (!stable) return best;
+  if (!isCleanStableScore(stable.score)) return best;
+  if (!best.score.diagnostics.every((diagnostic) => diagnostic.type === "layout_switch" && diagnostic.severity === "warning")) return best;
+  return stable;
+}
+
+function isCleanStableScore(score: CandidateScore): boolean {
+  return score.diagnostics.every((diagnostic) => diagnostic.type === "layout_switch" && diagnostic.severity === "warning");
 }
 
 function measureOverlayHeight(
@@ -351,11 +365,11 @@ function buildContentCandidate(
   problem: LayoutProblem,
   kind: string,
   reason: string,
-  layoutContent: (nodes: StageNode[], area: Rect, rects: Record<string, Rect>) => void,
+  layoutContent: (problem: LayoutProblem, nodes: StageNode[], area: Rect, rects: Record<string, Rect>) => void,
 ): LayoutCandidate {
   const rects: Record<string, Rect> = {};
   const mainArea = layoutCompanions(problem, problem.companionNodes, problem.contentArea, rects);
-  layoutContent(problem.contentNodes, mainArea, rects);
+  layoutContent(problem, problem.contentNodes, mainArea, rects);
   layoutOverlayNodes(problem, rects);
   return { kind, rects, reason };
 }
@@ -373,11 +387,11 @@ function layoutMain(problem: LayoutProblem, rects: Record<string, Rect>, options
   }
 
   const mainArea = layoutCompanions(problem, problem.companionNodes, problem.contentArea, rects, options.companionPlacement ?? "left");
-  layoutContentNodesWithFlow(problem.contentNodes, mainArea, rects, options.comparisonFlow ?? "auto");
+  layoutContentNodesWithFlow(problem, problem.contentNodes, mainArea, rects, options.comparisonFlow ?? "auto");
 }
 
 function layoutOverlayNodes(problem: LayoutProblem, rects: Record<string, Rect>): void {
-  layoutGrid(problem.overlayNodes, problem.overlayArea, rects);
+  layoutGrid(problem, problem.overlayNodes, problem.overlayArea, rects);
 }
 
 function layoutCompanions(
@@ -390,11 +404,11 @@ function layoutCompanions(
   if (nodes.length === 0) return contentArea;
   const flow = allocateCompanionFlow(problem, nodes, contentArea, placement);
   if (placement === "top") {
-    layoutGrid(nodes, flow.companionArea, rects);
+    layoutGrid(problem, nodes, flow.companionArea, rects);
     return flow.mainArea;
   }
 
-  layoutGrid(nodes, flow.companionArea, rects);
+  layoutGrid(problem, nodes, flow.companionArea, rects);
   return flow.mainArea;
 }
 
@@ -470,7 +484,7 @@ function layoutTargetGroups(problem: LayoutProblem, area: Rect, rects: Record<st
   const groups = buildTargetGroups(problem);
   if (groups.length === 0) {
     const mainArea = layoutCompanions(problem, problem.companionNodes, area, rects, options.companionPlacement ?? "left");
-    layoutContentNodesWithFlow(problem.contentNodes, mainArea, rects, options.comparisonFlow ?? "auto");
+    layoutContentNodesWithFlow(problem, problem.contentNodes, mainArea, rects, options.comparisonFlow ?? "auto");
     return;
   }
 
@@ -516,27 +530,27 @@ function buildTargetGroups(problem: LayoutProblem): TargetGroup[] {
 function layoutTargetGroup(problem: LayoutProblem, group: TargetGroup, area: Rect, rects: Record<string, Rect>, options: MainLayoutOptions): void {
   const mainNodes = [group.subject, ...group.comparisons, ...group.ungrouped].filter((node): node is StageNode => Boolean(node));
   if (group.companions.length === 0) {
-    layoutContentNodesWithFlow(mainNodes, area, rects, options.comparisonFlow ?? "auto");
+    layoutContentNodesWithFlow(problem, mainNodes, area, rects, options.comparisonFlow ?? "auto");
     return;
   }
 
   if (mainNodes.length === 0) {
-    layoutGrid(group.companions, area, rects);
+    layoutGrid(problem, group.companions, area, rects);
     return;
   }
 
   const mainArea = layoutCompanions(problem, group.companions, area, rects, options.companionPlacement ?? "left");
-  layoutContentNodesWithFlow(mainNodes, mainArea, rects, options.comparisonFlow ?? "auto");
+  layoutContentNodesWithFlow(problem, mainNodes, mainArea, rects, options.comparisonFlow ?? "auto");
 }
 
-function layoutContentNodes(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
-  layoutContentNodesWithFlow(nodes, area, rects, "auto");
+function layoutContentNodes(problem: LayoutProblem, nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
+  layoutContentNodesWithFlow(problem, nodes, area, rects, "auto");
 }
 
-function layoutContentNodesWithFlow(nodes: StageNode[], area: Rect, rects: Record<string, Rect>, flow: ComparisonFlow): void {
+function layoutContentNodesWithFlow(problem: LayoutProblem, nodes: StageNode[], area: Rect, rects: Record<string, Rect>, flow: ComparisonFlow): void {
   if (nodes.length === 0) return;
   if (nodes.length === 1) {
-    rects[nodes[0].id] = area;
+    Object.assign(rects, leafForNode(problem, nodes[0], area).allocate(area).rects);
     return;
   }
 
@@ -545,46 +559,64 @@ function layoutContentNodesWithFlow(nodes: StageNode[], area: Rect, rects: Recor
   if (subjects.length > 0 && comparisons.length > 0) {
     const ordered = [...subjects, ...comparisons, ...nodes.filter((node) => node.layoutRole !== "subject" && node.layoutRole !== "comparison")];
     if (flow === "column") {
-      layoutRows(ordered, area, rects);
+      layoutRows(problem, ordered, area, rects);
       return;
     }
-    layoutColumns(ordered, area, rects);
+    layoutColumns(problem, ordered, area, rects);
     return;
   }
 
-  layoutGrid(nodes, area, rects);
+  layoutGrid(problem, nodes, area, rects);
 }
 
-function layoutColumns(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
-  const cellW = Math.max(1, (area.w - GAP * (nodes.length - 1)) / nodes.length);
-  nodes.forEach((node, index) => {
-    rects[node.id] = {
-      x: area.x + index * (cellW + GAP),
-      y: area.y,
-      w: cellW,
-      h: area.h,
-    };
-  });
+function layoutColumns(problem: LayoutProblem, nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
+  Object.assign(rects, rowBox(nodes.map((node) => leafForNode(problem, node, area)), { gap: GAP }).allocate(area).rects);
 }
 
-function layoutRows(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
-  const cellH = Math.max(1, (area.h - GAP * (nodes.length - 1)) / nodes.length);
-  nodes.forEach((node, index) => {
-    rects[node.id] = {
-      x: area.x,
-      y: area.y + index * (cellH + GAP),
-      w: area.w,
-      h: cellH,
-    };
-  });
+function layoutRows(problem: LayoutProblem, nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
+  Object.assign(rects, columnBox(nodes.map((node) => leafForNode(problem, node, area)), { gap: GAP }).allocate(area).rects);
 }
 
-function layoutGrid(nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
+function layoutGrid(problem: LayoutProblem, nodes: StageNode[], area: Rect, rects: Record<string, Rect>): void {
   if (nodes.length === 0) return;
-  const cells = splitIntoGrid(nodes.length, area);
-  nodes.forEach((node, index) => {
-    rects[node.id] = cells[index];
-  });
+  const leaves = nodes.map((node) => leafForNode(problem, node, area));
+  const columns = selectGridColumns(problem, nodes, area);
+  Object.assign(rects, gridBox(leaves, { columns, gap: GAP }).allocate(area).rects);
+}
+
+function leafForNode(problem: LayoutProblem, node: StageNode, area: Rect) {
+  const item = problem.nodes.find((candidate) => candidate.node.id === node.id);
+  const request =
+    item && !item.hasMeasure
+      ? { ...item.requested, grow: Math.max(item.requested.grow ?? 0, 1), policyX: "expanding" as const, policyY: "expanding" as const }
+      : item?.requested ?? DEFAULT_SIZE_REQUEST;
+  return leafBox(
+    node.id,
+    normalizeSizeRequest(request, { maxW: Math.max(1, area.w), maxH: Math.max(1, area.h) }, item?.hasMeasure ?? false),
+  );
+}
+
+function selectGridColumns(problem: LayoutProblem, nodes: StageNode[], area: Rect): number {
+  if (nodes.length <= 1) return 1;
+  const sqrtColumns = Math.ceil(Math.sqrt(nodes.length));
+  const candidates = new Set<number>([sqrtColumns]);
+  for (let columns = 1; columns <= Math.min(nodes.length, 4); columns++) {
+    candidates.add(columns);
+  }
+  return [...candidates]
+    .map((columns) => ({ columns, score: scoreGridColumns(problem, nodes, area, columns, sqrtColumns) }))
+    .reduce((best, next) => (next.score < best.score ? next : best)).columns;
+}
+
+function scoreGridColumns(problem: LayoutProblem, nodes: StageNode[], area: Rect, columns: number, sqrtColumns: number): number {
+  const allocated = gridBox(nodes.map((node) => leafForNode(problem, node, area)), { columns, gap: GAP }).allocate(area);
+  const measure = nodes.reduce((sum, node) => {
+    const item = problem.nodes.find((candidate) => candidate.node.id === node.id);
+    const rect = allocated.rects[node.id];
+    if (!item || !rect) return sum;
+    return sum + measurePenalty(item.requested, rect);
+  }, 0);
+  return measure + allocated.diagnostics.length * 10 + Math.abs(columns - sqrtColumns) * 0.001;
 }
 
 function splitIntoGrid(count: number, area: Rect): Rect[] {

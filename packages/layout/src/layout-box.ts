@@ -24,6 +24,11 @@ interface FlexOptions {
   gap?: number;
 }
 
+interface GridOptions {
+  gap?: number;
+  columns?: number;
+}
+
 type Axis = "x" | "y";
 
 export function leafBox(id: string, request: NormalizedSizeRequest, options: LeafOptions = {}): LayoutBox {
@@ -42,6 +47,16 @@ export function rowBox(children: LayoutBox[], options: FlexOptions = {}): Layout
 
 export function columnBox(children: LayoutBox[], options: FlexOptions = {}): LayoutBox {
   return flexBox("column", children, options);
+}
+
+export function gridBox(children: LayoutBox[], options: GridOptions = {}): LayoutBox {
+  const gap = options.gap ?? 0;
+  return {
+    kind: "grid",
+    measure: (constraint) => measureGrid(children, gap, gridColumns(children.length, options.columns), constraint),
+    allocate: (rect) => allocateGrid(children, gap, gridColumns(children.length, options.columns), rect),
+    leafIds: () => children.flatMap((child) => child.leafIds()),
+  };
 }
 
 function flexBox(kind: "row" | "column", children: LayoutBox[], options: FlexOptions): LayoutBox {
@@ -100,6 +115,56 @@ function allocateFlex(axis: Axis, children: LayoutBox[], gap: number, rect: Rect
   return { rects, diagnostics };
 }
 
+function measureGrid(children: LayoutBox[], gap: number, columns: number, constraint: SizeConstraint): NormalizedSizeRequest {
+  const measured = children.map((child) => child.measure(constraint));
+  const rows = gridRows(children.length, columns);
+  const columnRequests = gridTrackRequests("x", measured, columns);
+  const rowRequests = gridTrackRequests("y", measured, rows, columns);
+  const gapW = gap * Math.max(0, columns - 1);
+  const gapH = gap * Math.max(0, rows - 1);
+  return {
+    preferredW: sum(columnRequests.map((item) => item.preferredW)) + gapW,
+    preferredH: sum(rowRequests.map((item) => item.preferredH)) + gapH,
+    minW: sum(columnRequests.map((item) => item.minW)) + gapW,
+    minH: sum(rowRequests.map((item) => item.minH)) + gapH,
+    growX: sum(columnRequests.map((item) => item.growX)),
+    growY: sum(rowRequests.map((item) => item.growY)),
+    policyX: "preferred",
+    policyY: "preferred",
+    alignX: "stretch",
+    alignY: "stretch",
+    hasMeasure: measured.some((item) => item.hasMeasure),
+  };
+}
+
+function allocateGrid(children: LayoutBox[], gap: number, columns: number, rect: Rect): AllocationResult {
+  if (children.length === 0) return { rects: {}, diagnostics: [] };
+  const measured = children.map((child) => child.measure({ maxW: rect.w, maxH: rect.h }));
+  const rows = gridRows(children.length, columns);
+  const gapW = gap * Math.max(0, columns - 1);
+  const gapH = gap * Math.max(0, rows - 1);
+  const columnRequests = gridTrackRequests("x", measured, columns);
+  const rowRequests = gridTrackRequests("y", measured, rows, columns);
+  const widths = allocateMainSizes("x", columnRequests, Math.max(1, rect.w - gapW));
+  const heights = allocateMainSizes("y", rowRequests, Math.max(1, rect.h - gapH));
+  const diagnostics = widths.dense || heights.dense ? [denseDiagnostic(flattenLeafIds(children))] : [];
+  const rects: Record<string, Rect> = {};
+  children.forEach((child, index) => {
+    const col = index % columns;
+    const row = Math.floor(index / columns);
+    const slot = {
+      x: rect.x + sum(widths.values.slice(0, col)) + gap * col,
+      y: rect.y + sum(heights.values.slice(0, row)) + gap * row,
+      w: widths.values[col],
+      h: heights.values[row],
+    };
+    const allocated = child.allocate(slot);
+    Object.assign(rects, allocated.rects);
+    diagnostics.push(...allocated.diagnostics);
+  });
+  return { rects, diagnostics };
+}
+
 function allocateMainSizes(axis: Axis, measured: NormalizedSizeRequest[], available: number): { values: number[]; dense: boolean } {
   const preferred = measured.map((item) => mainPreferredSize(axis, item));
   const mins = measured.map((item) => mainMinSize(axis, item));
@@ -110,6 +175,44 @@ function allocateMainSizes(axis: Axis, measured: NormalizedSizeRequest[], availa
   if (available >= minTotal) return { values: shrinkToFit(preferred, mins, preferredTotal - available), dense: false };
   if (minTotal <= 0) return { values: measured.map(() => available / Math.max(1, measured.length)), dense: true };
   return { values: mins.map((min) => Math.max(1, (min / minTotal) * available)), dense: true };
+}
+
+function gridTrackRequests(axis: Axis, measured: NormalizedSizeRequest[], trackCount: number, columns = trackCount): NormalizedSizeRequest[] {
+  return Array.from({ length: trackCount }, (_, track) => {
+    const items = measured.filter((_, index) => (axis === "x" ? index % columns === track : Math.floor(index / columns) === track));
+    return trackRequest(axis, items);
+  });
+}
+
+function trackRequest(axis: Axis, items: NormalizedSizeRequest[]): NormalizedSizeRequest {
+  const preferred = max(items.map((item) => mainPreferredSize(axis, item)));
+  const min = max(items.map((item) => mainMinSize(axis, item)));
+  const finiteMaxes = items.map((item) => mainMaxSize(axis, item)).filter((value): value is number => value !== undefined);
+  const grow = max(items.map((item) => mainGrowSize(axis, item)));
+  return {
+    preferredW: axis === "x" ? preferred : 1,
+    preferredH: axis === "x" ? 1 : preferred,
+    minW: axis === "x" ? min : 1,
+    minH: axis === "x" ? 1 : min,
+    maxW: axis === "x" && finiteMaxes.length === items.length ? max(finiteMaxes) : undefined,
+    maxH: axis === "y" && finiteMaxes.length === items.length ? max(finiteMaxes) : undefined,
+    growX: axis === "x" ? grow : 0,
+    growY: axis === "x" ? 0 : grow,
+    policyX: "preferred",
+    policyY: "preferred",
+    alignX: "stretch",
+    alignY: "stretch",
+    hasMeasure: items.some((item) => item.hasMeasure),
+  };
+}
+
+function gridColumns(count: number, requested: number | undefined): number {
+  if (count <= 0) return 1;
+  return Math.max(1, Math.min(count, Math.floor(requested ?? Math.ceil(Math.sqrt(count)))));
+}
+
+function gridRows(count: number, columns: number): number {
+  return Math.max(1, Math.ceil(count / Math.max(1, columns)));
 }
 
 function distributeSurplus(
