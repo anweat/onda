@@ -84,6 +84,9 @@ export const pointerComponent: ComponentDefinition = {
   consumes: "number",
   defaultStyle: { fill: "#f59e0b", text: "#f8fafc", label: "" },
   verbs: ["appear", "move", "highlight"],
+  measure(): SizeRequest {
+    return { w: 56, h: 44, minW: 56, minH: 44, policyX: "fixed", policyY: "fixed" };
+  },
   anchors(): Anchor[] {
     return [];
   },
@@ -177,6 +180,23 @@ export const codeListingComponent: ComponentDefinition = {
   consumes: "string",
   defaultStyle: { text: "#d1d5db", background: "#020617", padding: 16, lineHeight: 22 },
   verbs: ["appear", "highlight"],
+  measure(data: unknown, constraint: SizeConstraint): SizeRequest {
+    const source = typeof data === "string" ? data : "";
+    const lines = source.length > 0 ? source.split(/\r?\n/) : [""];
+    const maxLineLength = Math.max(1, ...lines.map((line) => line.length));
+    const padding = 16;
+    const lineHeight = 22;
+    const preferredW = padding * 2 + maxLineLength * 8.5;
+    const preferredH = padding * 2 + lines.length * lineHeight;
+    return {
+      w: Math.min(constraint.maxW, Math.max(180, preferredW)),
+      h: Math.min(constraint.maxH, Math.max(72, preferredH)),
+      minW: Math.min(constraint.maxW, Math.max(120, Math.min(preferredW, 280))),
+      minH: Math.min(constraint.maxH, Math.max(54, Math.min(preferredH, 180))),
+      policyX: "preferred",
+      policyY: "preferred",
+    };
+  },
   anchors(): Anchor[] {
     return [];
   },
@@ -209,6 +229,9 @@ export const curveComponent: ComponentDefinition = {
   consumes: "Point[]",
   defaultStyle: DEFAULT_PLOT_STYLE,
   verbs: ["appear", "highlight", "morph"],
+  measure(_data: unknown, constraint: SizeConstraint): SizeRequest {
+    return plotMeasure(constraint);
+  },
   anchors(): Anchor[] {
     return [];
   },
@@ -227,6 +250,9 @@ export const trajectoryComponent: ComponentDefinition = {
   consumes: "Point[]",
   defaultStyle: { ...DEFAULT_PLOT_STYLE, stroke: "#a78bfa", fill: "#f59e0b" },
   verbs: ["appear", "move", "highlight"],
+  measure(_data: unknown, constraint: SizeConstraint): SizeRequest {
+    return plotMeasure(constraint);
+  },
   anchors(data: unknown, rect: Rect, space?: SpaceNode): Anchor[] {
     const points = asPoints(data);
     if (points.length === 0) return [];
@@ -266,6 +292,18 @@ export const pointComponent: ComponentDefinition = {
   consumes: "Point",
   defaultStyle: DEFAULT_PLOT_STYLE,
   verbs: ["appear", "move", "highlight"],
+  measure(_data: unknown, constraint: SizeConstraint): SizeRequest {
+    const size = Math.min(constraint.maxW, constraint.maxH, 160);
+    return {
+      w: Math.max(48, size),
+      h: Math.max(48, size),
+      minW: 48,
+      minH: 48,
+      aspect: 1,
+      policyX: "minimum",
+      policyY: "minimum",
+    };
+  },
   anchors(data: unknown, rect: Rect, space?: SpaceNode): Anchor[] {
     const point = asPoint(data);
     return point ? [{ name: "center", point: projectPoint(space, rect, point, DEFAULT_PLOT_STYLE) }] : [];
@@ -288,6 +326,23 @@ export const narratorComponent: ComponentDefinition = {
   consumes: "string",
   defaultStyle: { fill: "#0f172a", stroke: "#38bdf8", text: "#f8fafc", padding: 18 },
   verbs: ["appear", "say", "highlight"],
+  measure(data: unknown, constraint: SizeConstraint): SizeRequest {
+    const text = typeof data === "string" ? data : "";
+    const padding = 18;
+    const fontSize = 18;
+    const lineHeight = 26;
+    const readableW = Math.min(constraint.maxW, Math.max(240, Math.min(760, text.length * fontSize * 0.55 + padding * 2)));
+    const charsPerLine = Math.max(12, Math.floor((readableW - padding * 2) / (fontSize * 0.55)));
+    const lines = Math.max(1, Math.ceil(Math.max(1, text.length) / charsPerLine));
+    return {
+      w: readableW,
+      h: Math.min(constraint.maxH, padding * 2 + lines * lineHeight),
+      minW: Math.min(constraint.maxW, 220),
+      minH: Math.min(constraint.maxH, padding * 2 + lineHeight),
+      policyX: "expanding",
+      policyY: "preferred",
+    };
+  },
   anchors(_data: unknown, rect: Rect): Anchor[] {
     return [{ name: "bubble_anchor", point: { x: rect.x + rect.w / 2, y: rect.y } }];
   },
@@ -370,6 +425,20 @@ function polylineOps(points: Point[], rect: Rect, style: Record<string, unknown>
     y2: point.y,
     stroke,
   }));
+}
+
+function plotMeasure(constraint: SizeConstraint): SizeRequest {
+  const size = Math.min(constraint.maxW, constraint.maxH, 420);
+  return {
+    w: Math.max(180, size),
+    h: Math.max(180, size),
+    minW: 160,
+    minH: 160,
+    aspect: 1,
+    grow: 1,
+    policyX: "expanding",
+    policyY: "expanding",
+  };
 }
 
 function asPoint(data: unknown): Point | undefined {

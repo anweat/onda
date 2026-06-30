@@ -8,6 +8,7 @@ import {
   curveComponent,
   narratorComponent,
   pointComponent,
+  pointerComponent,
   trajectoryComponent,
 } from "./index.js";
 
@@ -87,6 +88,32 @@ describe("builtin components", () => {
     expect(textOps[0].baseline).toBe("top");
   });
 
+  it("measures code listings from line count and longest line length", () => {
+    const short = codeListingComponent.measure?.("let i = 0;", { maxW: 800, maxH: 600 });
+    const long = codeListingComponent.measure?.("let accumulatedValue = previous[index] + current[index];\nreturn accumulatedValue;", {
+      maxW: 800,
+      maxH: 600,
+    });
+
+    expect(short?.w).toBeGreaterThan(0);
+    expect(long?.w).toBeGreaterThan(short?.w ?? 0);
+    expect(long?.h).toBeGreaterThan(short?.h ?? 0);
+    expect(long?.minW).toBeGreaterThan(0);
+    expect(long?.minH).toBeGreaterThan(0);
+  });
+
+  it("measures narrator height from text length", () => {
+    const short = narratorComponent.measure?.("Short note.", { maxW: 480, maxH: 240 });
+    const long = narratorComponent.measure?.(
+      "A longer narration should wrap across multiple visual lines so the overlay reserves enough vertical space.",
+      { maxW: 480, maxH: 240 },
+    );
+
+    expect(short?.h).toBeGreaterThan(0);
+    expect(long?.h).toBeGreaterThan(short?.h ?? 0);
+    expect(long?.w).toBeLessThanOrEqual(480);
+  });
+
   it("maps Curve points through a cartesian2d space", () => {
     const space: SpaceNode = { id: "plot", adapter: "cartesian2d", config: { xRange: [-1, 1], yRange: [0, 1] } };
     const drawable = curveComponent.render(
@@ -101,6 +128,25 @@ describe("builtin components", () => {
     const diagonal = drawable.ops.find((op): op is Extract<typeof op, { op: "line" }> => op.op === "line" && op.stroke === "#38bdf8")!;
 
     expect(diagonal).toMatchObject({ x1: 10, y1: 120, x2: 210, y2: 20 });
+  });
+
+  it("measures plot-like components with square aspect intent", () => {
+    const constraint = { maxW: 640, maxH: 360 };
+
+    expect(curveComponent.measure?.([], constraint)).toMatchObject({ aspect: 1, policyX: "expanding", policyY: "expanding" });
+    expect(trajectoryComponent.measure?.([], constraint)).toMatchObject({ aspect: 1, policyX: "expanding", policyY: "expanding" });
+    expect(pointComponent.measure?.({ x: 0, y: 0 }, constraint)).toMatchObject({ aspect: 1, policyX: "minimum", policyY: "minimum" });
+  });
+
+  it("measures pointers as fixed anchored affordances", () => {
+    expect(pointerComponent.measure?.(0, { maxW: 200, maxH: 200 })).toMatchObject({
+      w: 56,
+      h: 44,
+      minW: 56,
+      minH: 44,
+      policyX: "fixed",
+      policyY: "fixed",
+    });
   });
 
   it("renders Trajectory latest-point anchor in cartesian space", () => {

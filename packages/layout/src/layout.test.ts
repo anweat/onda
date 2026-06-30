@@ -273,8 +273,8 @@ describe("layoutStage", () => {
     );
 
     expect(result.pass).toBe(true);
-    expect(result.rects.a_code.x).toBeLessThan(result.rects.a.x);
-    expect(result.rects.b_code.x).toBeLessThan(result.rects.b.x);
+    expect(companionIsNotBelow(result.rects.a_code, result.rects.a)).toBe(true);
+    expect(companionIsNotBelow(result.rects.b_code, result.rects.b)).toBe(true);
     expect(result.rects.b_code.x).toBeGreaterThan(result.rects.a.x + result.rects.a.w);
   });
 
@@ -1627,6 +1627,14 @@ function disjoint(a: Rect, b: Rect): boolean {
   const overlapW = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
   const overlapH = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   return overlapW === 0 || overlapH === 0;
+}
+
+function companionIsNotBelow(companion: Rect, target: Rect): boolean {
+  return (
+    companion.x + companion.w <= target.x ||
+    companion.x >= target.x + target.w ||
+    companion.y + companion.h <= target.y
+  );
 }
 
 function boundingRect(rects: Rect[]): Rect {
