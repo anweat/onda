@@ -1,4 +1,5 @@
 import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, SizeRequest, Snapshot, SnapshotLog, StageIR, StageNode } from "@onda/contracts";
+import { normalizeSizeRequest, toLegacySizeRequest } from "./size-request.js";
 
 const MARGIN = 32;
 const GAP = 24;
@@ -255,7 +256,7 @@ function measureOverlayHeight(
   const maxH = Math.max(1, Math.min(Math.floor(stage.canvas.height * 0.45), availableH));
   const requestedHeights = overlayNodes
     .map((node) => registry.get(node.component)?.measure?.(readNodeData(node, snapshot), { maxW, maxH }))
-    .map((request) => normalizeSizeRequest(request).h)
+    .map((request) => normalizeSizeRequest(request).preferredH)
     .filter((height) => Number.isFinite(height) && height > 0);
   const requested = requestedHeights.length > 0 ? Math.max(...requestedHeights) : OVERLAY_H;
   return clamp(Math.max(OVERLAY_H, requested), 1, maxH);
@@ -269,14 +270,18 @@ function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, sn
     componentId: node.component,
     consumes: component?.consumes,
     target: node.target,
-    requested: hasMeasure
-      ? normalizeSizeRequest(
-          component?.measure?.(readNodeData(node, snapshot), {
-            maxW: Math.max(1, contentArea.w),
-            maxH: Math.max(1, contentArea.h),
-          }),
-        )
-      : DEFAULT_SIZE_REQUEST,
+    requested: toLegacySizeRequest(
+      normalizeSizeRequest(
+        hasMeasure
+          ? component?.measure?.(readNodeData(node, snapshot), {
+              maxW: Math.max(1, contentArea.w),
+              maxH: Math.max(1, contentArea.h),
+            })
+          : undefined,
+        { maxW: Math.max(1, contentArea.w), maxH: Math.max(1, contentArea.h) },
+        hasMeasure,
+      ),
+    ),
     hasMeasure,
   };
 }
@@ -844,17 +849,6 @@ function diagnoseOutOfCanvas(stage: StageIR, rects: Record<string, Rect>, diagno
     }
   }
   return penalty;
-}
-
-function normalizeSizeRequest(request: SizeRequest | undefined): SizeRequest {
-  if (!request) return DEFAULT_SIZE_REQUEST;
-  const normalized: SizeRequest = {
-    w: positiveFinite(request.w, DEFAULT_SIZE_REQUEST.w),
-    h: positiveFinite(request.h, DEFAULT_SIZE_REQUEST.h),
-  };
-  if (request.grow !== undefined && Number.isFinite(request.grow)) normalized.grow = request.grow;
-  if (request.aspect !== undefined && Number.isFinite(request.aspect) && request.aspect > 0) normalized.aspect = request.aspect;
-  return normalized;
 }
 
 function measurePenalty(requested: SizeRequest, rect: Rect): number {

@@ -23,6 +23,8 @@ export interface SizeConstraint {
   maxW: number;
   maxH: number;
 }
+export type LayoutSizePolicy = "fixed" | "minimum" | "preferred" | "expanding";
+
 export interface SizeRequest {
   w: number;
   h: number;
@@ -30,6 +32,16 @@ export interface SizeRequest {
   grow?: number;
   /** 固有宽高比 w/h，留空表示可自由拉伸 */
   aspect?: number;
+  /** 最小可用宽度；缺省由 layout 按兼容规则标准化。 */
+  minW?: number;
+  /** 最小可用高度；缺省由 layout 按兼容规则标准化。 */
+  minH?: number;
+  /** 最大有用宽度；缺省表示无有限上限。 */
+  maxW?: number;
+  /** 最大有用高度；缺省表示无有限上限。 */
+  maxH?: number;
+  policyX?: LayoutSizePolicy;
+  policyY?: LayoutSizePolicy;
 }
 
 // ───────────────────────── 2.1 WatchConfig ✅ ─────────────────────────
