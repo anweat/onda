@@ -702,7 +702,7 @@ function placeAnchoredNode(
   const targetData = readNodeData(target, snapshot);
   const dynamicAnchor = node.anchorTo.anchor === "default" ? scalarAnchor(node, snapshot) : node.anchorTo.anchor;
   const targetSpace = stage.spaces.find((space) => space.id === target.space);
-  const anchor = targetComponent.anchors(targetData, targetRect, targetSpace).find((item) => item.name === dynamicAnchor);
+  const anchor = targetComponent.anchors(targetData, targetRect, targetSpace, target.style).find((item) => item.name === dynamicAnchor);
   if (!anchor) {
     diagnostics.push({
       type: "anchor_missing",

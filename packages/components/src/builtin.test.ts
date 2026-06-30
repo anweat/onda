@@ -44,6 +44,16 @@ describe("builtin components", () => {
     expect(anchors[1].point.x).toBeGreaterThan(anchors[0].point.x);
   });
 
+  it("aligns Array1D anchors with styled render geometry", () => {
+    const styled = { padding: 24, gap: 24 };
+    const anchors = array1DComponent.anchors(cells, rect, undefined, styled);
+    const drawable = array1DComponent.render(cells, styled, rect);
+    const cellRects = drawable.ops.filter((op): op is Extract<typeof op, { op: "rect" }> => op.op === "rect" && Boolean(op.cellId));
+
+    expect(anchors[2].point.x).toBeCloseTo(cellRects[2].x + cellRects[2].w / 2);
+    expect(anchors[2].point.y).toBeCloseTo(rect.y + styled.padding);
+  });
+
   it("renders Array2D cells in a column-constrained grid", () => {
     const drawable = array2DComponent.render(cells, { columns: 2 }, rect);
     const cellRects = drawable.ops.filter((op): op is Extract<typeof op, { op: "rect" }> => op.op === "rect" && Boolean(op.cellId));
@@ -51,6 +61,19 @@ describe("builtin components", () => {
     expect(cellRects.map((op) => op.cellId)).toEqual(["c0", "c1", "c2"]);
     expect(cellRects[1].x).toBeGreaterThan(cellRects[0].x);
     expect(cellRects[2].y).toBeGreaterThan(cellRects[0].y);
+  });
+
+  it("aligns Array2D anchors with styled column geometry", () => {
+    const styled = { columns: 2, padding: 20, gap: 12 };
+    const anchors = array2DComponent.anchors(cells, rect, undefined, styled);
+    const drawable = array2DComponent.render(cells, styled, rect);
+    const cellRects = drawable.ops.filter((op): op is Extract<typeof op, { op: "rect" }> => op.op === "rect" && Boolean(op.cellId));
+
+    expect(anchors.find((anchor) => anchor.name === "element_2")?.point).toMatchObject({
+      x: cellRects[2].x + cellRects[2].w / 2,
+      y: cellRects[2].y + cellRects[2].h / 2,
+    });
+    expect(anchors.map((anchor) => anchor.name)).toContain("cell_1_0");
   });
 
   it("exposes Array2D anchors by linear index and row-column name", () => {
@@ -69,7 +92,24 @@ describe("builtin components", () => {
     expect(drawable.ops.some((op) => op.op === "rect")).toBe(true);
     expect(textOp?.text).toContain("Swap");
     expect(textOp?.align).toBe("left");
-    expect(textOp?.baseline).toBe("middle");
+    expect(textOp?.baseline).toBe("top");
+  });
+
+  it("wraps narrator text inside its measured panel", () => {
+    const text = "A longer narration should wrap across multiple visual lines rather than drawing one unbounded text operation.";
+    const measured = narratorComponent.measure!(text, { maxW: 360, maxH: 240 });
+    const drawable = narratorComponent.render(text, {}, { x: 10, y: 20, w: measured.w, h: measured.h });
+    const textOps = drawable.ops.filter((op): op is Extract<typeof op, { op: "text" }> => op.op === "text");
+
+    expect(textOps.length).toBeGreaterThan(1);
+    expect(textOps.every((op) => op.x >= 10 && op.x <= 10 + measured.w)).toBe(true);
+    expect(textOps.every((op) => op.y >= 20 && op.y <= 20 + measured.h)).toBe(true);
+  });
+
+  it("keeps Array1D render operations inside its bbox", () => {
+    const drawable = array1DComponent.render(cells, {}, rect);
+
+    expect(drawable.ops.every((op) => opWithinRect(op, drawable.bbox))).toBe(true);
   });
 
   it("does not render a narrator panel before text is available", () => {
@@ -185,3 +225,25 @@ describe("builtin components", () => {
     expect(point).toMatchObject({ x: 105, y: 65, w: 10, h: 10 });
   });
 });
+
+function opWithinRect(op: ReturnType<typeof array1DComponent.render>["ops"][number], rect: Rect): boolean {
+  if (op.op === "rect") {
+    return op.x >= rect.x && op.y >= rect.y && op.x + op.w <= rect.x + rect.w && op.y + op.h <= rect.y + rect.h;
+  }
+  if (op.op === "text") {
+    return op.x >= rect.x && op.x <= rect.x + rect.w && op.y >= rect.y && op.y <= rect.y + rect.h;
+  }
+  if (op.op === "line") {
+    return (
+      op.x1 >= rect.x &&
+      op.x1 <= rect.x + rect.w &&
+      op.y1 >= rect.y &&
+      op.y1 <= rect.y + rect.h &&
+      op.x2 >= rect.x &&
+      op.x2 <= rect.x + rect.w &&
+      op.y2 >= rect.y &&
+      op.y2 <= rect.y + rect.h
+    );
+  }
+  return true;
+}

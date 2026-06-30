@@ -36,9 +36,9 @@ export const array1DComponent: ComponentDefinition = {
     const cells = asCells(data);
     return { w: Math.min(constraint.maxW, Math.max(240, cells.length * 56)), h: Math.min(220, constraint.maxH) };
   },
-  anchors(data: unknown, rect: Rect): Anchor[] {
+  anchors(data: unknown, rect: Rect, _space?: SpaceNode, style: Record<string, unknown> = {}): Anchor[] {
     const cells = asCells(data);
-    return cellRects(cells, rect, DEFAULT_ARRAY_STYLE).map((cellRect, index) => ({
+    return cellRects(cells, rect, { ...DEFAULT_ARRAY_STYLE, ...style }).map((cellRect, index) => ({
       name: `element_${index}`,
       point: { x: cellRect.x + cellRect.w / 2, y: cellRect.y },
     }));
@@ -67,11 +67,12 @@ export const array1DComponent: ComponentDefinition = {
         {
           op: "text" as const,
           x: cellRect.x + cellRect.w / 2,
-          y: rect.y + rect.h + 18,
+          y: cellRect.y + cellRect.h - 6,
           text: String(cell.v),
           size: 14,
           fill: String(merged.text),
           cellId: cell.id,
+          baseline: "bottom" as const,
         },
       ];
     });
@@ -127,10 +128,11 @@ export const array2DComponent: ComponentDefinition = {
       h: Math.min(constraint.maxH, Math.max(160, rows * 50)),
     };
   },
-  anchors(data: unknown, rect: Rect): Anchor[] {
+  anchors(data: unknown, rect: Rect, _space?: SpaceNode, style: Record<string, unknown> = {}): Anchor[] {
     const cells = asCells(data);
-    const rects = gridCellRects(cells, rect, DEFAULT_ARRAY2D_STYLE);
-    const columns = gridColumns(DEFAULT_ARRAY2D_STYLE.columns, cells.length);
+    const merged = { ...DEFAULT_ARRAY2D_STYLE, ...style };
+    const rects = gridCellRects(cells, rect, merged);
+    const columns = gridColumns(merged.columns, cells.length);
     return rects.flatMap((cellRect, index) => {
       const row = Math.floor(index / columns);
       const col = index % columns;
@@ -349,20 +351,24 @@ export const narratorComponent: ComponentDefinition = {
   render(data: unknown, style: Record<string, unknown>, rect: Rect): Drawable {
     const padding = numberStyle(style.padding, 18);
     if (typeof data !== "string" || data.length === 0) return { bbox: rect, ops: [] };
+    const lines = wrapText(data, Math.max(1, rect.w - padding * 2), 18);
+    const lineHeight = 26;
+    const blockH = lineHeight * lines.length;
+    const startY = rect.y + Math.max(padding, (rect.h - blockH) / 2);
     return {
       bbox: rect,
       ops: [
         { op: "rect", x: rect.x, y: rect.y, w: rect.w, h: rect.h, fill: String(style.fill ?? "#0f172a"), stroke: String(style.stroke ?? "#38bdf8") },
-        {
-          op: "text",
+        ...lines.map((line, index) => ({
+          op: "text" as const,
           x: rect.x + padding,
-          y: rect.y + rect.h / 2,
-          text: data,
+          y: startY + index * lineHeight,
+          text: line,
           size: 18,
           fill: String(style.textColor ?? style.text ?? "#f8fafc"),
-          align: "left",
-          baseline: "middle",
-        },
+          align: "left" as const,
+          baseline: "top" as const,
+        })),
       ],
     };
   },
@@ -425,6 +431,28 @@ function polylineOps(points: Point[], rect: Rect, style: Record<string, unknown>
     y2: point.y,
     stroke,
   }));
+}
+
+function wrapText(text: string, maxWidth: number, fontSize: number): string[] {
+  const charsPerLine = Math.max(1, Math.floor(maxWidth / (fontSize * 0.55)));
+  const words = text.split(/(\s+)/).filter((part) => part.length > 0);
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const next = current.length === 0 ? word.trimStart() : current + word;
+    if (next.trim().length > charsPerLine && current.trim().length > 0) {
+      lines.push(current.trimEnd());
+      current = word.trimStart();
+      continue;
+    }
+    current = next;
+    while (current.length > charsPerLine) {
+      lines.push(current.slice(0, charsPerLine));
+      current = current.slice(charsPerLine);
+    }
+  }
+  if (current.trim().length > 0) lines.push(current.trimEnd());
+  return lines.length > 0 ? lines : [""];
 }
 
 function plotMeasure(constraint: SizeConstraint): SizeRequest {

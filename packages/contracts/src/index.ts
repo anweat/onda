@@ -214,7 +214,7 @@ export interface ComponentDefinition {
   consumes: string;
   defaultStyle: Record<string, unknown>;
   verbs: Verb[];
-  anchors(data: unknown, rect: Rect, space?: SpaceNode): Anchor[];
+  anchors(data: unknown, rect: Rect, space?: SpaceNode, style?: Record<string, unknown>): Anchor[];
   render(data: unknown, style: Record<string, unknown>, rect: Rect, space?: SpaceNode): Drawable;
   measure?(data: unknown, constraint: SizeConstraint): SizeRequest;
 }
