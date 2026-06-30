@@ -11,7 +11,17 @@ const DEFAULT_SIZE_REQUEST: SizeRequest = { w: 1, h: 1 };
 const COMPARISON_MAX_COMPARISONS = 3;
 const COMPARISON_AREA_RATIO_LIMIT = 2.25;
 const COMPARISON_ASPECT_RATIO_LIMIT = 1.5;
-const LAYOUT_SWITCH_PENALTY = 90;
+const SCORE_WEIGHTS = {
+  hardViolation: 1000,
+  overflow: 200,
+  overlap: 120,
+  anchored: 90,
+  layoutSwitch: 90,
+  measure: 80,
+  comparison: 60,
+  multiSubject: 40,
+} as const;
+const UNUSABLE_SCORE_THRESHOLD = 120;
 
 export interface LayoutSolveState {
   candidateKind: string;
@@ -195,22 +205,21 @@ export function scoreCandidate(
   const hardViolations = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   return {
     total:
-      1000 * hardViolations +
-      200 * overflowPenalty +
-      120 * overlapPenalty +
-      90 * anchored.penalty +
-      LAYOUT_SWITCH_PENALTY * switchPenalty +
-      80 * measurePenalty +
-      60 * comparisonPenalty +
-      40 * multiSubjectPenalty,
+      SCORE_WEIGHTS.hardViolation * hardViolations +
+      SCORE_WEIGHTS.overflow * overflowPenalty +
+      SCORE_WEIGHTS.overlap * overlapPenalty +
+      SCORE_WEIGHTS.anchored * anchored.penalty +
+      SCORE_WEIGHTS.layoutSwitch * switchPenalty +
+      SCORE_WEIGHTS.measure * measurePenalty +
+      SCORE_WEIGHTS.comparison * comparisonPenalty +
+      SCORE_WEIGHTS.multiSubject * multiSubjectPenalty,
     penalties: diagnostics.map((diagnostic) => diagnostic.type),
     diagnostics,
   };
 }
 
 export function selectBestCandidate(scored: ScoredLayoutCandidate[]): LayoutCandidate {
-  if (scored.length === 0) return { kind: "empty", rects: {}, reason: "No layout candidates were generated." };
-  return scored.reduce((best, next) => (next.score.total < best.score.total ? next : best)).candidate;
+  return selectBestScoredCandidate(scored).candidate;
 }
 
 export function solveLayoutProblem(problem: LayoutProblem, registry: ComponentRegistry, snapshot?: Snapshot): LayoutResult {
@@ -223,7 +232,9 @@ function solveLayoutProblemWithState(
   snapshot?: Snapshot,
 ): { result: LayoutResult; state: LayoutSolveState } {
   const candidates = generateCandidates(problem);
-  const selected = selectBestCandidate(candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) })));
+  const scored = candidates.map((candidate) => ({ candidate, score: scoreCandidate(problem, candidate, registry, snapshot) }));
+  const selectedScored = selectBestScoredCandidate(scored);
+  const selected = selectedScored.candidate;
   const diagnostics: Diagnostic[] = [];
   const anchored = placeAnchoredNodes(problem, registry, selected.rects, snapshot, diagnostics, problem.previous?.anchoredDirections);
   const rects = anchored.rects;
@@ -238,11 +249,21 @@ function solveLayoutProblemWithState(
   void diagnoseOutOfCanvas(problem.stage, rects, diagnostics);
 
   const result = {
-    pass: diagnostics.every((diagnostic) => diagnostic.severity !== "error"),
+    pass: diagnostics.every((diagnostic) => diagnostic.severity !== "error") && !hasUnusableDensity(problem, rects),
     rects,
     diagnostics,
   };
   return { result, state: { candidateKind: selected.kind, result, anchoredDirections: anchored.directions } };
+}
+
+function selectBestScoredCandidate(scored: ScoredLayoutCandidate[]): ScoredLayoutCandidate {
+  if (scored.length === 0) {
+    return {
+      candidate: { kind: "empty", rects: {}, reason: "No layout candidates were generated." },
+      score: { total: Number.POSITIVE_INFINITY, penalties: [], diagnostics: [] },
+    };
+  }
+  return scored.reduce((best, next) => (next.score.total < best.score.total ? next : best));
 }
 
 function measureOverlayHeight(
@@ -829,6 +850,15 @@ function diagnoseMeasure(problem: LayoutProblem, rects: Record<string, Rect>, di
     });
   }
   return penalty;
+}
+
+function hasUnusableDensity(problem: LayoutProblem, rects: Record<string, Rect>): boolean {
+  return problem.nodes.some((item) => {
+    if (!item.hasMeasure || item.node.layoutRole === "overlay") return false;
+    const rect = rects[item.node.id];
+    if (!rect) return false;
+    return measurePenalty(item.requested, rect) * SCORE_WEIGHTS.measure >= UNUSABLE_SCORE_THRESHOLD;
+  });
 }
 
 function diagnoseOverlaps(stage: StageIR, rects: Record<string, Rect>, diagnostics: Diagnostic[]): number {

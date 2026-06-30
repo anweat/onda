@@ -890,6 +890,7 @@ describe("layoutStage", () => {
     );
 
     expect(measured).toBe(true);
+    expect(result.pass).toBe(false);
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "too_dense", severity: "warning", elements: ["huge"] })]),
     );
