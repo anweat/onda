@@ -135,4 +135,26 @@ describe("layout boxes", () => {
     expect(result.rects.b.x + result.rects.b.w).toBeLessThanOrEqual(180);
     expect(result.diagnostics).toEqual([expect.objectContaining({ type: "too_dense", elements: ["a", "b"] })]);
   });
+
+  it("keeps dense row allocation within the parent rect even when gaps dominate", () => {
+    const row = rowBox(
+      Array.from({ length: 10 }, (_, index) => leafBox(`n${index}`, normalizeSizeRequest({ w: 80, h: 40, minW: 80, minH: 40 }))),
+      { gap: 24 },
+    );
+
+    const result = row.allocate({ x: 0, y: 0, w: 200, h: 80 });
+    const maxRight = Math.max(...Object.values(result.rects).map((rect) => rect.x + rect.w));
+
+    expect(maxRight).toBeLessThanOrEqual(200);
+    expect(result.diagnostics).toEqual([expect.objectContaining({ type: "too_dense" })]);
+  });
+
+  it("reports leaf density when stretch allocation falls below minimum size", () => {
+    const leaf = leafBox("panel", normalizeSizeRequest({ w: 120, h: 80, minW: 240, minH: 160 }));
+
+    const result = leaf.allocate({ x: 0, y: 0, w: 180, h: 120 });
+
+    expect(result.rects.panel).toEqual({ x: 0, y: 0, w: 180, h: 120 });
+    expect(result.diagnostics).toEqual([expect.objectContaining({ type: "too_dense", elements: ["panel"] })]);
+  });
 });

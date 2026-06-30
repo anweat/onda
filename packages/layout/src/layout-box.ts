@@ -30,13 +30,20 @@ interface GridOptions {
 }
 
 type Axis = "x" | "y";
+const MIN_DENSE_SIZE = 0.001;
 
 export function leafBox(id: string, request: NormalizedSizeRequest, options: LeafOptions = {}): LayoutBox {
   const measured = { ...request, alignX: options.alignX ?? request.alignX, alignY: options.alignY ?? request.alignY };
   return {
     kind: "leaf",
     measure: () => measured,
-    allocate: (rect) => ({ rects: { [id]: fitLeafRect(rect, measured) }, diagnostics: [] }),
+    allocate: (rect) => {
+      const fitted = fitLeafRect(rect, measured);
+      return {
+        rects: { [id]: fitted },
+        diagnostics: fitted.w + 0.0001 < measured.minW || fitted.h + 0.0001 < measured.minH ? [denseDiagnostic([id])] : [],
+      };
+    },
     leafIds: () => [id],
   };
 }
@@ -96,8 +103,9 @@ function measureFlex(axis: Axis, children: LayoutBox[], gap: number, constraint:
 
 function allocateFlex(axis: Axis, children: LayoutBox[], gap: number, rect: Rect): AllocationResult {
   const measured = children.map((child) => child.measure({ maxW: rect.w, maxH: rect.h }));
-  const gapTotal = gap * Math.max(0, children.length - 1);
-  const available = Math.max(1, mainRectSize(axis, rect) - gapTotal);
+  const actualGap = fitGap(mainRectSize(axis, rect), children.length, gap);
+  const gapTotal = actualGap * Math.max(0, children.length - 1);
+  const available = Math.max(MIN_DENSE_SIZE, mainRectSize(axis, rect) - gapTotal);
   const sizes = allocateMainSizes(axis, measured, available);
   const diagnostics = sizes.dense ? [denseDiagnostic(flattenLeafIds(children))] : [];
   const rects: Record<string, Rect> = {};
@@ -109,8 +117,8 @@ function allocateFlex(axis: Axis, children: LayoutBox[], gap: number, rect: Rect
         : { x: rect.x, y: cursor, w: rect.w, h: sizes.values[index] };
     const allocated = child.allocate(slot);
     Object.assign(rects, allocated.rects);
-    diagnostics.push(...allocated.diagnostics);
-    cursor += sizes.values[index] + gap;
+    if (!sizes.dense) diagnostics.push(...allocated.diagnostics);
+    cursor += sizes.values[index] + actualGap;
   });
   return { rects, diagnostics };
 }
@@ -141,8 +149,10 @@ function allocateGrid(children: LayoutBox[], gap: number, columns: number, rect:
   if (children.length === 0) return { rects: {}, diagnostics: [] };
   const measured = children.map((child) => child.measure({ maxW: rect.w, maxH: rect.h }));
   const rows = gridRows(children.length, columns);
-  const gapW = gap * Math.max(0, columns - 1);
-  const gapH = gap * Math.max(0, rows - 1);
+  const gapX = fitGap(rect.w, columns, gap);
+  const gapY = fitGap(rect.h, rows, gap);
+  const gapW = gapX * Math.max(0, columns - 1);
+  const gapH = gapY * Math.max(0, rows - 1);
   const columnRequests = gridTrackRequests("x", measured, columns);
   const rowRequests = gridTrackRequests("y", measured, rows, columns);
   const widths = allocateMainSizes("x", columnRequests, Math.max(1, rect.w - gapW));
@@ -153,14 +163,14 @@ function allocateGrid(children: LayoutBox[], gap: number, columns: number, rect:
     const col = index % columns;
     const row = Math.floor(index / columns);
     const slot = {
-      x: rect.x + sum(widths.values.slice(0, col)) + gap * col,
-      y: rect.y + sum(heights.values.slice(0, row)) + gap * row,
+      x: rect.x + sum(widths.values.slice(0, col)) + gapX * col,
+      y: rect.y + sum(heights.values.slice(0, row)) + gapY * row,
       w: widths.values[col],
       h: heights.values[row],
     };
     const allocated = child.allocate(slot);
     Object.assign(rects, allocated.rects);
-    diagnostics.push(...allocated.diagnostics);
+    if (!widths.dense && !heights.dense) diagnostics.push(...allocated.diagnostics);
   });
   return { rects, diagnostics };
 }
@@ -174,7 +184,7 @@ function allocateMainSizes(axis: Axis, measured: NormalizedSizeRequest[], availa
   if (available >= preferredTotal) return { values: distributeSurplus(axis, measured, preferred, maxes, available - preferredTotal), dense: false };
   if (available >= minTotal) return { values: shrinkToFit(preferred, mins, preferredTotal - available), dense: false };
   if (minTotal <= 0) return { values: measured.map(() => available / Math.max(1, measured.length)), dense: true };
-  return { values: mins.map((min) => Math.max(1, (min / minTotal) * available)), dense: true };
+  return { values: mins.map((min) => (min / minTotal) * available), dense: true };
 }
 
 function gridTrackRequests(axis: Axis, measured: NormalizedSizeRequest[], trackCount: number, columns = trackCount): NormalizedSizeRequest[] {
@@ -275,7 +285,7 @@ function fitLeafRect(slot: Rect, request: NormalizedSizeRequest): Rect {
 }
 
 function fitAxis(slotSize: number, preferred: number, min: number, max: number | undefined, policy: string, align: BoxAlign): number {
-  if (align === "stretch" && policy !== "fixed") return Math.max(1, Math.min(max ?? slotSize, slotSize));
+  if (align === "stretch" && policy !== "fixed") return Math.max(0, Math.min(max ?? slotSize, slotSize));
   if (policy === "fixed") return Math.min(slotSize, preferred);
   return Math.max(1, Math.min(slotSize, Math.max(min, Math.min(max ?? preferred, preferred))));
 }
@@ -297,6 +307,12 @@ function denseDiagnostic(elements: string[]): Diagnostic {
 
 function flattenLeafIds(children: LayoutBox[]): string[] {
   return children.flatMap((child) => child.leafIds());
+}
+
+function fitGap(mainSize: number, count: number, requestedGap: number): number {
+  if (count <= 1 || requestedGap <= 0) return 0;
+  const maxGap = Math.max(0, (mainSize - MIN_DENSE_SIZE * count) / (count - 1));
+  return Math.min(requestedGap, maxGap);
 }
 
 function mainRectSize(axis: Axis, rect: Rect): number {

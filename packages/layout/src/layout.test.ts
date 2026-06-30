@@ -966,6 +966,30 @@ describe("layoutStage", () => {
     );
   });
 
+  it("diagnoses measured minimum size violations even when preferred size fits", () => {
+    const component: ComponentDefinition = {
+      id: "test/MinimumPanel",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 120, h: 80, minW: 300, minH: 180 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = { get: (id: string) => (id === component.id ? component : undefined), all: () => [component] };
+    const result = layoutStage(
+      {
+        canvas: { width: 260, height: 180, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [{ id: "panel", component: component.id, space: "stage", layoutRole: "subject", style: {} }],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "too_dense", elements: ["panel"] })]));
+  });
+
   it("allocates overlay height from component measure requests", () => {
     const subjectComponent: ComponentDefinition = {
       id: "test/SubjectForOverlay",
