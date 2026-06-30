@@ -1,4 +1,5 @@
 import type { ComponentRegistry, Diagnostic, LayoutResult, Rect, SizeRequest, Snapshot, SnapshotLog, StageIR, StageNode } from "@onda/contracts";
+import { columnBox, leafBox, rowBox } from "./layout-box.js";
 import { normalizeSizeRequest, toLegacySizeRequest } from "./size-request.js";
 
 const MARGIN = 32;
@@ -366,41 +367,61 @@ function layoutCompanions(
   placement: CompanionPlacement = "left",
 ): Rect {
   if (nodes.length === 0) return contentArea;
+  const flow = allocateCompanionFlow(problem, nodes, contentArea, placement);
   if (placement === "top") {
-    const companionH = companionExtent(problem, nodes, contentArea, "height");
-    layoutGrid(nodes, { x: contentArea.x, y: contentArea.y, w: contentArea.w, h: companionH }, rects);
-    return {
-      x: contentArea.x,
-      y: contentArea.y + companionH + GAP,
-      w: contentArea.w,
-      h: Math.max(1, contentArea.h - companionH - GAP),
-    };
+    layoutGrid(nodes, flow.companionArea, rects);
+    return flow.mainArea;
   }
 
-  const companionW = companionExtent(problem, nodes, contentArea, "width");
-  const mainW = Math.max(1, contentArea.w - companionW - GAP);
-  const companionX = placement === "right" ? contentArea.x + mainW + GAP : contentArea.x;
-  layoutGrid(nodes, { x: companionX, y: contentArea.y, w: companionW, h: contentArea.h }, rects);
-  return {
-    x: placement === "right" ? contentArea.x : contentArea.x + companionW + GAP,
-    y: contentArea.y,
-    w: mainW,
-    h: contentArea.h,
-  };
+  layoutGrid(nodes, flow.companionArea, rects);
+  return flow.mainArea;
+}
+
+function allocateCompanionFlow(
+  problem: LayoutProblem,
+  nodes: StageNode[],
+  contentArea: Rect,
+  placement: CompanionPlacement,
+): { companionArea: Rect; mainArea: Rect } {
+  const companionW = placement === "top" ? contentArea.w : companionExtent(problem, nodes, contentArea, "width");
+  const companionH = placement === "top" ? companionExtent(problem, nodes, contentArea, "height") : contentArea.h;
+  const companionRequest = normalizeSizeRequest({
+    w: companionW,
+    h: companionH,
+    policyX: placement === "top" ? "expanding" : "fixed",
+    policyY: placement === "top" ? "fixed" : "expanding",
+  });
+  const mainRequest = normalizeSizeRequest({
+    w: Math.max(1, contentArea.w - (placement === "top" ? 0 : companionW + GAP)),
+    h: Math.max(1, contentArea.h - (placement === "top" ? companionH + GAP : 0)),
+    grow: 1,
+    policyX: "expanding",
+    policyY: "expanding",
+  });
+  const companion = leafBox("__companion", companionRequest);
+  const main = leafBox("__main", mainRequest);
+  const allocator =
+    placement === "top"
+      ? columnBox([companion, main], { gap: GAP })
+      : placement === "right"
+        ? rowBox([main, companion], { gap: GAP })
+        : rowBox([companion, main], { gap: GAP });
+  const allocated = allocator.allocate(contentArea).rects;
+  return { companionArea: allocated.__companion, mainArea: allocated.__main };
 }
 
 function companionExtent(problem: LayoutProblem, nodes: StageNode[], area: Rect, axis: "width" | "height"): number {
-  const requested = nodes
-    .map((node) => problem.nodes.find((item) => item.node.id === node.id)?.requested)
-    .filter((item): item is SizeRequest => Boolean(item))
-    .map((item) => (axis === "width" ? item.w : item.h))
+  const measured = nodes
+    .map((node) => problem.nodes.find((item) => item.node.id === node.id))
+    .filter((item): item is LayoutProblemNode => Boolean(item?.hasMeasure))
+    .map((item) => (axis === "width" ? item.requested.w : item.requested.h))
     .filter((value) => Number.isFinite(value) && value > 0);
   const available = axis === "width" ? area.w : area.h;
   const fallback = Math.floor(available * 0.3);
   const { columns, rows } = gridShape(nodes.length);
   const trackCount = axis === "width" ? columns : rows;
-  const preferred = requested.length > 0 ? Math.max(...requested) * trackCount + GAP * (trackCount - 1) : fallback;
-  return clamp(Math.max(fallback, preferred), 1, Math.max(1, available - GAP - 1));
+  const preferred = measured.length > 0 ? Math.max(...measured) * trackCount + GAP * (trackCount - 1) : fallback;
+  return clamp(preferred, 1, Math.max(1, available - GAP - 1));
 }
 
 function centeredAspectRect(problem: LayoutProblem, node: StageNode, area: Rect): Rect {

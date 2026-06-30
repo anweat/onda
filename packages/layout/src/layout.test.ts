@@ -440,6 +440,56 @@ describe("layoutStage", () => {
     expect(topCandidate?.rects.c2.h).toBeGreaterThanOrEqual(100);
   });
 
+  it("allocates measured companion width from its request instead of a fixed ratio", () => {
+    const subjectComponent: ComponentDefinition = {
+      id: "test/FlexibleSubject",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 320, h: 180, policyX: "expanding", grow: 1 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const companionComponent = (width: number): ComponentDefinition => ({
+      id: "test/MeasuredCompanion",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: width, h: 120, policyX: "fixed" }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    });
+    const stage: StageIR = {
+      canvas: { width: 1000, height: 560, background: "#111827" },
+      spaces: [{ id: "stage", adapter: "pixel" }],
+      nodes: [
+        { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+        { id: "notes", component: "test/MeasuredCompanion", space: "stage", layoutRole: "companion", target: "subject", style: {} },
+      ],
+      timeline: [],
+    };
+    const candidateFor = (width: number) => {
+      const companion = companionComponent(width);
+      const registry = {
+        get: (id: string) => (id === subjectComponent.id ? subjectComponent : id === companion.id ? companion : undefined),
+        all: () => [subjectComponent, companion],
+      };
+      const problem = buildLayoutProblem(stage, registry);
+      const candidate = generateCandidates(problem).find((item) => item.kind === "subject-with-companion");
+      expect(candidate).toBeDefined();
+      return candidate!;
+    };
+
+    const narrow = candidateFor(180);
+    const wide = candidateFor(300);
+
+    expect(narrow.rects.notes.w).toBeCloseTo(180);
+    expect(narrow.rects.notes.w).toBeLessThan(230);
+    expect(wide.rects.notes.w).toBeCloseTo(300);
+    expect(wide.rects.notes.w).toBeGreaterThan(narrow.rects.notes.w);
+    expect(narrow.rects.subject.x).toBeGreaterThan(narrow.rects.notes.x + narrow.rects.notes.w);
+  });
+
   it("selects an aspect-preserving single subject candidate when it scores better", () => {
     const aspectComponent: ComponentDefinition = {
       id: "test/AspectPanel",
