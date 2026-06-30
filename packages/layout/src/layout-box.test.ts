@@ -72,6 +72,23 @@ describe("layout boxes", () => {
     expect(result.diagnostics).toEqual([expect.objectContaining({ type: "too_dense" })]);
   });
 
+  it("keeps nested leaf ids in density diagnostics", () => {
+    const nested = rowBox(
+      [
+        leafBox("a", normalizeSizeRequest({ w: 80, h: 80, minW: 80 })),
+        columnBox([
+          leafBox("b", normalizeSizeRequest({ w: 80, h: 80, minW: 80 })),
+          leafBox("c", normalizeSizeRequest({ w: 80, h: 80, minW: 80 })),
+        ]),
+      ],
+      { gap: 20 },
+    );
+
+    const result = nested.allocate({ x: 0, y: 0, w: 100, h: 120 });
+
+    expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ type: "too_dense", elements: ["a", "b", "c"] })]));
+  });
+
   it("centers fixed leaves inside larger allocated slots", () => {
     const leaf = leafBox("fixed", normalizeSizeRequest({ w: 80, h: 40, policyX: "fixed", policyY: "fixed" }), {
       alignX: "center",

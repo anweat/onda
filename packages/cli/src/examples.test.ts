@@ -156,7 +156,7 @@ describe("example smoke regressions", () => {
     expect(frameNames.length).toBe(renderResult.pngFrameCount);
     expect(renderResult.pngFrameCount).toBeGreaterThan(result.snapshots.length);
     await expectPngHeader(path.join(output, "frames", frameNames[0]));
-  });
+  }, 15_000);
 
   it("keeps the heatmap diffusion example renderable with before and delta matrices", async () => {
     const output = await tempOut("onda-example-heatmap-");

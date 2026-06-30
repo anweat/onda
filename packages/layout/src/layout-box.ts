@@ -12,6 +12,7 @@ export interface LayoutBox {
   kind: BoxKind;
   measure(constraint: SizeConstraint): NormalizedSizeRequest;
   allocate(rect: Rect): AllocationResult;
+  leafIds(): string[];
 }
 
 interface LeafOptions {
@@ -31,6 +32,7 @@ export function leafBox(id: string, request: NormalizedSizeRequest, options: Lea
     kind: "leaf",
     measure: () => measured,
     allocate: (rect) => ({ rects: { [id]: fitLeafRect(rect, measured) }, diagnostics: [] }),
+    leafIds: () => [id],
   };
 }
 
@@ -49,6 +51,7 @@ function flexBox(kind: "row" | "column", children: LayoutBox[], options: FlexOpt
     kind,
     measure: (constraint) => measureFlex(axis, children, gap, constraint),
     allocate: (rect) => allocateFlex(axis, children, gap, rect),
+    leafIds: () => children.flatMap((child) => child.leafIds()),
   };
 }
 
@@ -190,7 +193,7 @@ function denseDiagnostic(elements: string[]): Diagnostic {
 }
 
 function flattenLeafIds(children: LayoutBox[]): string[] {
-  return children.flatMap((child, index) => (child.kind === "leaf" ? [`leaf:${index}`] : []));
+  return children.flatMap((child) => child.leafIds());
 }
 
 function mainRectSize(axis: Axis, rect: Rect): number {
