@@ -1343,6 +1343,216 @@ describe("layoutStage", () => {
   });
 });
 
+describe("scoreCandidate ranking semantics", () => {
+  const measuredComponent = (id: string, request = { w: 200, h: 120 }): ComponentDefinition => ({
+    id,
+    consumes: "unknown",
+    defaultStyle: {},
+    verbs: ["appear"],
+    anchors: () => [],
+    measure: () => request,
+    render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+  });
+
+  const stageFor = (components: string[], canvas = { width: 640, height: 360, background: "#111827" }): StageIR => ({
+    canvas,
+    spaces: [{ id: "stage", adapter: "pixel" }],
+    nodes: components.map((component, index) => ({
+      id: `n${index}`,
+      component,
+      space: "stage",
+      layoutRole: index === 0 ? "subject" : "comparison",
+      style: {},
+    })),
+    timeline: [],
+  });
+
+  it("ranks hard canvas errors worse than warning-only candidates", () => {
+    const component = measuredComponent("test/Panel");
+    const registry = { get: (id: string) => (id === component.id ? component : undefined), all: () => [component] };
+    const problem = buildLayoutProblem(stageFor([component.id, component.id]), registry);
+
+    const warningOnly = scoreCandidate(
+      problem,
+      {
+        kind: "overlap-warning",
+        reason: "Fixture overlap.",
+        rects: {
+          n0: { x: 40, y: 40, w: 200, h: 120 },
+          n1: { x: 80, y: 60, w: 200, h: 120 },
+        },
+      },
+      registry,
+    );
+    const hardError = scoreCandidate(
+      problem,
+      {
+        kind: "overflow-error",
+        reason: "Fixture overflow.",
+        rects: {
+          n0: { x: 40, y: 40, w: 200, h: 120 },
+          n1: { x: 620, y: 40, w: 200, h: 120 },
+        },
+      },
+      registry,
+    );
+
+    expect(hardError.penalties).toContain("out_of_canvas");
+    expect(hardError.total).toBeGreaterThan(warningOnly.total);
+  });
+
+  it("ranks severe overflow worse than severe overlap", () => {
+    const component = measuredComponent("test/Panel");
+    const registry = { get: (id: string) => (id === component.id ? component : undefined), all: () => [component] };
+    const problem = buildLayoutProblem(stageFor([component.id, component.id]), registry);
+
+    const severeOverlap = scoreCandidate(
+      problem,
+      {
+        kind: "severe-overlap",
+        reason: "Fixture overlap.",
+        rects: {
+          n0: { x: 40, y: 40, w: 220, h: 140 },
+          n1: { x: 40, y: 40, w: 220, h: 140 },
+        },
+      },
+      registry,
+    );
+    const severeOverflow = scoreCandidate(
+      problem,
+      {
+        kind: "severe-overflow",
+        reason: "Fixture overflow.",
+        rects: {
+          n0: { x: 40, y: 40, w: 220, h: 140 },
+          n1: { x: 520, y: 280, w: 220, h: 140 },
+        },
+      },
+      registry,
+    );
+
+    expect(severeOverlap.penalties).toContain("overlap");
+    expect(severeOverflow.penalties).toContain("out_of_canvas");
+    expect(severeOverflow.total).toBeGreaterThan(severeOverlap.total);
+  });
+
+  it("ranks severe density worse than a small non-diagnostic overlap", () => {
+    const component = measuredComponent("test/LargePanel", { w: 500, h: 300 });
+    const registry = { get: (id: string) => (id === component.id ? component : undefined), all: () => [component] };
+    const problem = buildLayoutProblem(stageFor([component.id, component.id], { width: 1600, height: 900, background: "#111827" }), registry);
+
+    const smallOverlap = scoreCandidate(
+      problem,
+      {
+        kind: "small-overlap",
+        reason: "Fixture small overlap.",
+        rects: {
+          n0: { x: 40, y: 40, w: 500, h: 300 },
+          n1: { x: 520, y: 40, w: 500, h: 300 },
+        },
+      },
+      registry,
+    );
+    const severeDensity = scoreCandidate(
+      problem,
+      {
+        kind: "severe-density",
+        reason: "Fixture density.",
+        rects: {
+          n0: { x: 40, y: 40, w: 200, h: 120 },
+          n1: { x: 280, y: 40, w: 200, h: 120 },
+        },
+      },
+      registry,
+    );
+
+    expect(smallOverlap.penalties).not.toContain("overlap");
+    expect(smallOverlap.penalties).not.toContain("too_dense");
+    expect(severeDensity.penalties).toContain("too_dense");
+    expect(severeDensity.total).toBeGreaterThan(smallOverlap.total);
+  });
+
+  it("does not let layout switch penalty defeat a clearly usable switched layout", () => {
+    const component = measuredComponent("test/LargePanel", { w: 900, h: 500 });
+    const registry = { get: (id: string) => (id === component.id ? component : undefined), all: () => [component] };
+    const stage = stageFor([component.id], { width: 1280, height: 720, background: "#111827" });
+    const previous = {
+      candidateKind: "stable-kind",
+      result: { pass: true, rects: { n0: { x: 32, y: 32, w: 100, h: 80 } }, diagnostics: [] },
+    };
+    const problem = buildLayoutProblem(stage, registry, undefined, previous);
+
+    const stableButDense = scoreCandidate(
+      problem,
+      {
+        kind: "stable-kind",
+        reason: "Fixture stable dense layout.",
+        rects: { n0: { x: 32, y: 32, w: 100, h: 80 } },
+      },
+      registry,
+    );
+    const switchedUsable = scoreCandidate(
+      problem,
+      {
+        kind: "switched-kind",
+        reason: "Fixture switched usable layout.",
+        rects: { n0: { x: 80, y: 80, w: 900, h: 500 } },
+      },
+      registry,
+    );
+
+    expect(switchedUsable.penalties).toContain("layout_switch");
+    expect(stableButDense.penalties).toContain("too_dense");
+    expect(switchedUsable.total).toBeLessThan(stableButDense.total);
+  });
+
+  it("ranks geometrically unusable comparison layouts worse than compatibility warnings", () => {
+    const subject = measuredComponent("test/ArrayLike", { w: 240, h: 120 });
+    const comparison = { ...measuredComponent("test/PlotLike", { w: 240, h: 120 }), consumes: "Point[]" };
+    const incompatibleRegistry = {
+      get: (id: string) => (id === subject.id ? subject : id === comparison.id ? comparison : undefined),
+      all: () => [subject, comparison],
+    };
+    const incompatibleProblem = buildLayoutProblem(stageFor([subject.id, comparison.id]), incompatibleRegistry);
+    const compatibleComparison = measuredComponent("test/CompatiblePlotLike", { w: 240, h: 120 });
+    const compatibleRegistry = {
+      get: (id: string) => (id === subject.id ? subject : id === compatibleComparison.id ? compatibleComparison : undefined),
+      all: () => [subject, compatibleComparison],
+    };
+    const compatibleProblem = buildLayoutProblem(stageFor([subject.id, compatibleComparison.id]), compatibleRegistry);
+
+    const incompatibleButUsable = scoreCandidate(
+      incompatibleProblem,
+      {
+        kind: "incompatible-usable",
+        reason: "Fixture compatibility warnings.",
+        rects: {
+          n0: { x: 40, y: 40, w: 240, h: 120 },
+          n1: { x: 320, y: 40, w: 240, h: 120 },
+        },
+      },
+      incompatibleRegistry,
+    );
+    const compatibleButOverflowing = scoreCandidate(
+      compatibleProblem,
+      {
+        kind: "compatible-overflowing",
+        reason: "Fixture unusable geometry.",
+        rects: {
+          n0: { x: 40, y: 40, w: 240, h: 120 },
+          n1: { x: 620, y: 330, w: 240, h: 120 },
+        },
+      },
+      compatibleRegistry,
+    );
+
+    expect(incompatibleButUsable.penalties).toContain("comparison_channel_incompatible");
+    expect(compatibleButOverflowing.penalties).not.toContain("comparison_channel_incompatible");
+    expect(compatibleButOverflowing.penalties).toContain("out_of_canvas");
+    expect(compatibleButOverflowing.total).toBeGreaterThan(incompatibleButUsable.total);
+  });
+});
+
 function disjoint(a: Rect, b: Rect): boolean {
   const overlapW = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
   const overlapH = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
