@@ -1170,6 +1170,55 @@ describe("layoutStage", () => {
     expect(result.rects.overlay_2.y + result.rects.overlay_2.h).toBeLessThanOrEqual(540);
   });
 
+  it("keeps vertical margins for several compact measured overlays", () => {
+    const subjectComponent: ComponentDefinition = {
+      id: "test/SubjectForCompactOverlays",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 120, h: 80 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const overlayComponent = (id: string): ComponentDefinition => ({
+      id,
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 240, h: 20 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    });
+    const overlays = Array.from({ length: 5 }, (_, index) => overlayComponent(`test/CompactOverlay${index}`));
+    const registry = {
+      get: (id: string) => (id === subjectComponent.id ? subjectComponent : overlays.find((component) => component.id === id)),
+      all: () => [subjectComponent, ...overlays],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          ...overlays.map((component, index) => ({
+            id: `overlay_${index}`,
+            component: component.id,
+            space: "stage",
+            layoutRole: "overlay" as const,
+            style: {},
+          })),
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.subject.y).toBeGreaterThanOrEqual(32);
+    expect(result.rects.overlay_0.y).toBeGreaterThanOrEqual(32);
+    expect(result.rects.overlay_4.y + result.rects.overlay_4.h).toBeLessThanOrEqual(540 - 32);
+  });
+
   it("measures overlay problem nodes against the overlay area", () => {
     const overlayComponent: ComponentDefinition = {
       id: "test/ConstrainedOverlay",

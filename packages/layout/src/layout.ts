@@ -125,7 +125,7 @@ export function buildLayoutProblem(
     (node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation" && node.layoutRole !== "overlay" && node.layoutRole !== "companion",
   );
   const horizontal = innerAxis(stage.canvas.width, overlayNodes.length > 0 ? OVERLAY_H : 1);
-  const vertical = innerAxis(stage.canvas.height, overlayMinUsefulVerticalSize(overlayNodes.length));
+  const vertical = innerAxis(stage.canvas.height, overlayMinUsefulVerticalSize(stage, registry, snapshot, overlayNodes, horizontal.size));
   const overlayH = Math.min(
     measureOverlayHeight(stage, registry, snapshot, overlayNodes, horizontal.size, vertical.size),
     Math.max(1, vertical.size - (contentNodes.length > 0 ? 1 : 0)),
@@ -290,16 +290,34 @@ function measureOverlayHeight(
 ): number {
   if (overlayNodes.length === 0) return 0;
   const maxH = Math.max(1, Math.min(Math.floor(stage.canvas.height * 0.45), availableH));
-  const requested = overlayNodes.reduce((sum, node, index) => {
+  const requested = measureOverlayStackHeight(registry, snapshot, overlayNodes, maxW, maxH);
+  return clamp(Math.max(OVERLAY_H, requested), 1, maxH);
+}
+
+function overlayMinUsefulVerticalSize(
+  stage: StageIR,
+  registry: ComponentRegistry,
+  snapshot: Snapshot | undefined,
+  overlayNodes: StageNode[],
+  maxW: number,
+): number {
+  if (overlayNodes.length === 0) return 1;
+  const maxH = Math.max(1, Math.floor(stage.canvas.height * 0.45));
+  return Math.max(OVERLAY_H, measureOverlayStackHeight(registry, snapshot, overlayNodes, maxW, maxH)) + 1;
+}
+
+function measureOverlayStackHeight(
+  registry: ComponentRegistry,
+  snapshot: Snapshot | undefined,
+  overlayNodes: StageNode[],
+  maxW: number,
+  maxH: number,
+): number {
+  return overlayNodes.reduce((sum, node, index) => {
     const request = registry.get(node.component)?.measure?.(readNodeData(node, snapshot), { maxW, maxH });
     const height = request ? normalizeSizeRequest(request, { maxW, maxH }, true).preferredH : OVERLAY_H;
     return sum + height + (index > 0 ? GAP : 0);
   }, 0);
-  return clamp(Math.max(OVERLAY_H, requested), 1, maxH);
-}
-
-function overlayMinUsefulVerticalSize(count: number): number {
-  return count > 0 ? OVERLAY_H * count + GAP * count + 1 : 1;
 }
 
 function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, snapshot: Snapshot | undefined, contentArea: Rect): LayoutProblemNode {
