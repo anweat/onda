@@ -1031,6 +1031,145 @@ describe("layoutStage", () => {
     expect(result.rects.subject.y + result.rects.subject.h + 24).toBeLessThanOrEqual(result.rects.narration.y);
   });
 
+  it("allocates stacked height for multiple overlay nodes", () => {
+    const subjectComponent: ComponentDefinition = {
+      id: "test/SubjectForMultipleOverlays",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 240, h: 120 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const firstOverlay: ComponentDefinition = {
+      id: "test/FirstOverlay",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 480, h: 60 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const secondOverlay: ComponentDefinition = {
+      id: "test/SecondOverlay",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 480, h: 80 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const registry = {
+      get: (id: string) =>
+        id === subjectComponent.id ? subjectComponent : id === firstOverlay.id ? firstOverlay : id === secondOverlay.id ? secondOverlay : undefined,
+      all: () => [subjectComponent, firstOverlay, secondOverlay],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          { id: "caption", component: firstOverlay.id, space: "stage", layoutRole: "overlay", style: {} },
+          { id: "legend", component: secondOverlay.id, space: "stage", layoutRole: "overlay", style: {} },
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.caption.h).toBeGreaterThanOrEqual(60);
+    expect(result.rects.legend.h).toBeGreaterThanOrEqual(80);
+    expect(result.rects.caption.y + result.rects.caption.h + 24).toBeLessThanOrEqual(result.rects.legend.y);
+    expect(result.rects.subject.y + result.rects.subject.h + 24).toBeLessThanOrEqual(result.rects.caption.y);
+  });
+
+  it("stacks multiple unmeasured overlay nodes using fallback height", () => {
+    const overlayComponent = (id: string): ComponentDefinition => ({
+      id,
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    });
+    const overlays = [overlayComponent("test/OverlayA"), overlayComponent("test/OverlayB"), overlayComponent("test/OverlayC")];
+    const registry = { get: (id: string) => overlays.find((component) => component.id === id), all: () => overlays };
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: overlays.map((component, index) => ({
+          id: `overlay_${index}`,
+          component: component.id,
+          space: "stage",
+          layoutRole: "overlay" as const,
+          style: {},
+        })),
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.rects.overlay_0.y + result.rects.overlay_0.h + 24).toBeLessThanOrEqual(result.rects.overlay_1.y);
+    expect(result.rects.overlay_1.y + result.rects.overlay_1.h + 24).toBeLessThanOrEqual(result.rects.overlay_2.y);
+    expect(result.rects.overlay_2.y + result.rects.overlay_2.h).toBeLessThanOrEqual(540);
+  });
+
+  it("keeps multiple oversized overlays stacked within the capped overlay band", () => {
+    const subjectComponent: ComponentDefinition = {
+      id: "test/SubjectForCappedOverlays",
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 120, h: 80 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    };
+    const overlayComponent = (id: string): ComponentDefinition => ({
+      id,
+      consumes: "unknown",
+      defaultStyle: {},
+      verbs: ["appear"],
+      anchors: () => [],
+      measure: () => ({ w: 480, h: 220 }),
+      render: (_data, _style, rect) => ({ bbox: rect, ops: [] }),
+    });
+    const overlays = [overlayComponent("test/CappedOverlayA"), overlayComponent("test/CappedOverlayB"), overlayComponent("test/CappedOverlayC")];
+    const registry = {
+      get: (id: string) => (id === subjectComponent.id ? subjectComponent : overlays.find((component) => component.id === id)),
+      all: () => [subjectComponent, ...overlays],
+    };
+    const result = layoutStage(
+      {
+        canvas: { width: 960, height: 540, background: "#111827" },
+        spaces: [{ id: "stage", adapter: "pixel" }],
+        nodes: [
+          { id: "subject", component: subjectComponent.id, space: "stage", layoutRole: "subject", style: {} },
+          ...overlays.map((component, index) => ({
+            id: `overlay_${index}`,
+            component: component.id,
+            space: "stage",
+            layoutRole: "overlay" as const,
+            style: {},
+          })),
+        ],
+        timeline: [],
+      },
+      registry,
+    );
+
+    expect(result.pass).toBe(true);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("out_of_canvas");
+    expect(result.diagnostics.map((diagnostic) => diagnostic.type)).not.toContain("overlap");
+    expect(result.rects.subject.y + result.rects.subject.h).toBeLessThanOrEqual(result.rects.overlay_0.y);
+    expect(result.rects.overlay_0.y + result.rects.overlay_0.h).toBeLessThanOrEqual(result.rects.overlay_1.y);
+    expect(result.rects.overlay_1.y + result.rects.overlay_1.h).toBeLessThanOrEqual(result.rects.overlay_2.y);
+    expect(result.rects.overlay_2.y + result.rects.overlay_2.h).toBeLessThanOrEqual(540);
+  });
+
   it("measures overlay problem nodes against the overlay area", () => {
     const overlayComponent: ComponentDefinition = {
       id: "test/ConstrainedOverlay",

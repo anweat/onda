@@ -125,7 +125,7 @@ export function buildLayoutProblem(
     (node) => node.layoutRole !== "indicator" && node.layoutRole !== "annotation" && node.layoutRole !== "overlay" && node.layoutRole !== "companion",
   );
   const horizontal = innerAxis(stage.canvas.width, overlayNodes.length > 0 ? OVERLAY_H : 1);
-  const vertical = innerAxis(stage.canvas.height, overlayNodes.length > 0 ? OVERLAY_H + GAP + 1 : 1);
+  const vertical = innerAxis(stage.canvas.height, overlayMinUsefulVerticalSize(overlayNodes.length));
   const overlayH = Math.min(
     measureOverlayHeight(stage, registry, snapshot, overlayNodes, horizontal.size, vertical.size),
     Math.max(1, vertical.size - (contentNodes.length > 0 ? 1 : 0)),
@@ -290,12 +290,16 @@ function measureOverlayHeight(
 ): number {
   if (overlayNodes.length === 0) return 0;
   const maxH = Math.max(1, Math.min(Math.floor(stage.canvas.height * 0.45), availableH));
-  const requestedHeights = overlayNodes
-    .map((node) => registry.get(node.component)?.measure?.(readNodeData(node, snapshot), { maxW, maxH }))
-    .map((request) => normalizeSizeRequest(request).preferredH)
-    .filter((height) => Number.isFinite(height) && height > 0);
-  const requested = requestedHeights.length > 0 ? Math.max(...requestedHeights) : OVERLAY_H;
+  const requested = overlayNodes.reduce((sum, node, index) => {
+    const request = registry.get(node.component)?.measure?.(readNodeData(node, snapshot), { maxW, maxH });
+    const height = request ? normalizeSizeRequest(request, { maxW, maxH }, true).preferredH : OVERLAY_H;
+    return sum + height + (index > 0 ? GAP : 0);
+  }, 0);
   return clamp(Math.max(OVERLAY_H, requested), 1, maxH);
+}
+
+function overlayMinUsefulVerticalSize(count: number): number {
+  return count > 0 ? OVERLAY_H * count + GAP * count + 1 : 1;
 }
 
 function buildLayoutProblemNode(node: StageNode, registry: ComponentRegistry, snapshot: Snapshot | undefined, contentArea: Rect): LayoutProblemNode {
@@ -391,7 +395,7 @@ function layoutMain(problem: LayoutProblem, rects: Record<string, Rect>, options
 }
 
 function layoutOverlayNodes(problem: LayoutProblem, rects: Record<string, Rect>): void {
-  layoutGrid(problem, problem.overlayNodes, problem.overlayArea, rects);
+  layoutRows(problem, problem.overlayNodes, problem.overlayArea, rects);
 }
 
 function layoutCompanions(
