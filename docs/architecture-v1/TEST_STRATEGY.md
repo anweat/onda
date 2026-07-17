@@ -147,15 +147,23 @@ Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 2
 | ART-001 | 合法 trace artifact | 解析成功，保留 algorithm/watch/manifest |
 | ART-002 | 合法 emit artifact | 解析成功，不要求 watch |
 | ART-003 | trace 同时包含 emitJs | 失败，指出 source union 冲突 |
-| ART-004 | emit 同时包含 watch | 失败或规范化拒绝 |
+| ART-004 | emit 同时包含 algorithmJs/watch | `AV1_ART_SOURCE_CONFLICT`，不忽略、不规范化；own undefined 同样冲突 |
 | ART-005 | 缺少 version | 失败，不猜测版本 |
-| ART-006 | 未知 version | 失败，包含支持版本列表 |
+| ART-006 | 未知 version | `AV1_ART_VERSION_UNKNOWN`，details 同时包含 expected 与 `supportedVersions:["1"]` |
 | ART-007 | legacy directory -> V1 | 转换结果与旧 pipeline 等价 |
 | ART-008 | legacy ops.json | 迁移期成功但产生 deprecation；删除期失败 |
 | ART-009 | 未知顶层字段 | parser 失败并以 segment path 指向该字段 |
 | ART-010 | 未知 source 字段 | parser 失败，不把 trace/emit 扩展当作兼容输入 |
 | ART-011 | 未知 export 字段 | parser 对 export 及其 nested object 做严格校验 |
 | ART-012 | Manifest item.style 扩展 | 仅显式 style extension dictionary 原样保留，不能放宽其他字段 |
+
+PROG-1 唯一 experimental API 为 `parseProgramArtifactV1(input,context?: ProgramParseContextV1)`、`parseExportRequestV1(input,context?: ExportParseContextV1)` 与 `resolveExportRequestV1(request,context)`；两个 parse context 的唯一 shape 均为 `{readonly path?: DiagnosticPathV1}`。前两者接收 `unknown` 并返回 `ResultV1`，resolver 接收已解析的 `ExportRequestV1` 和精确 `ExportResolutionContextV1`，仍对 context 做运行时校验。Program parser 不调用 resolver。MP4 只额外导出一个 `Mp4ExportConfigV1` union；两个 variant 不另起 public name，compile guard 使用 `Extract<Mp4ExportConfigV1,{codec:...}>`。
+
+Program 固定首错顺序：root=`record -> version/source/manifest/export required -> unknown -> version -> source -> manifest -> export`；version 缺失使用 `AV1_ART_VERSION_REQUIRED`，其他 root 缺字段使用 `AV1_ART_FIELD_REQUIRED`。source=`record -> mode required -> known mode -> cross-field conflict -> variant required -> variant unknown -> variant values/Watch child`；mode 缺失使用 `AV1_ART_SOURCE_MISSING`、source 根 path、`requiredFields:["mode"]`。trace 冲突 fields 固定为 `["emitJs"]`；emit 冲突按 canonical `["algorithmJs","watch"]` 过滤实际出现字段；冲突 path 是 source 根。多个 unknown 取 `Object.keys` 第一项。artifact/source/export 所有 unknown own field（包括 export nested object）统一使用 `AV1_ART_FIELD_UNKNOWN` 与所在 variant 的 allowedFields；export required/invalid 仍分别使用 `AV1_EXPORT_FIELD_REQUIRED`/`AV1_EXPORT_VALUE_INVALID`。unknown path 指向具体字段。
+
+ART path/actual 精确映射：root 非 record 的 `AV1_ART_VALUE_INVALID` 指向 artifact context 根；`AV1_ART_VERSION_REQUIRED` 与 `AV1_ART_VERSION_UNKNOWN` 指向 `<artifact>/version`；其他 root required 指向对应 missing leaf；source 非 record 指向 `<artifact>/source`；source mode invalid 指向 `<artifact>/source/mode`；algorithmJs/emitJs invalid 指向其 leaf。unknown version 的 `actual` 仅在可 JSON-safe normalization 时存在，`undefined/function/symbol/bigint` 等仍返回 VERSION_UNKNOWN 但省略 actual，不抛异常。
+
+source 的 `algorithmJs`/`emitJs` 为非空、非纯空白 string，不 trim；继承字段不算 required、unknown 或 conflict。trace 的 Watch path 为 `<artifact path>/source/watch`，Manifest 为 `<artifact path>/manifest`，ExportRequest 为 `<artifact path>/export`；child failure Result 原样透传，不重映射 code/path/details/roadmap。成功 diagnostics 按 Watch、Manifest、Export 顺序汇总，所有对象/数组产生 fresh output，重复调用确定且不修改输入。ART-012 的合法 style 由 MFT 原样保留，其他 item 字段仍由 MFT diagnostic 原样失败。
 
 ### Sampling
 
@@ -273,13 +281,13 @@ parser 只负责 shape/局部 union。duplicate id、item.space、kind/channel�
 
 | ID | 场景 | 预期 |
 |---|---|---|
-| EXP-001 | default 无 policy | 解析为审阅确定的默认 policy id |
+| EXP-001 | default 无 policy | parser 保持 policy 缺失；resolver 选择 balanced-v1 并生成 canonical policy id |
 | EXP-002 | default balanced-v1 | 复现 baseline timing/limits/formats |
-| EXP-003 | default fast-preview-v1 | 返回 `AV1_EXPORT_POLICY_UNSUPPORTED` 与关闭 roadmap |
-| EXP-004 | default quality-v1 | 返回 `AV1_EXPORT_POLICY_UNSUPPORTED` 与关闭 roadmap |
+| EXP-003 | default fast-preview-v1 | parser shape 成功；resolver 返回 `AV1_EXPORT_POLICY_UNSUPPORTED` 与关闭 roadmap |
+| EXP-004 | default quality-v1 | parser shape 成功；resolver 返回 `AV1_EXPORT_POLICY_UNSUPPORTED` 与关闭 roadmap |
 | EXP-005 | explicit 字段完整 | 严格解析成功，不补默认值 |
 | EXP-006 | explicit 缺字段 | 验证失败 |
-| EXP-007 | explicit 数值越界/非有限 | 验证失败 |
+| EXP-007 | explicit 数值越界/非有限 | scale=positive finite；frameRate=positive safe；interpolationFrames/durationMs=non-negative safe；limits=positive safe，否则精确失败 |
 | EXP-008 | default 与等价 explicit | ResolvedExportPlan 深度相等 |
 | EXP-009 | 未知 policy id | 返回 `AV1_EXPORT_POLICY_UNKNOWN` 并列出三项 `knownPolicies` |
 | EXP-010 | unsupported=error | backend 不支持时整体失败 |
@@ -292,7 +300,7 @@ parser 只负责 shape/局部 union。duplicate id、item.space、kind/channel�
 | EXP-017 | balanced limits | 精确冻结 maxFrames/maxDurationMs/maxOutputBytes |
 | EXP-018 | snapshotCount=0 | preflight frame/duration 上界为 0 |
 | EXP-019 | snapshotCount=1 | 按冻结公式得到唯一初始 PNG frame |
-| EXP-020 | snapshotCount=n | 无 macro-switch 的 preflight 上界按冻结公式确定 |
+| EXP-020 | snapshotCount=n/derived overflow | 无 macro-switch 上界按安全算术计算；不可表示为 safe integer 时 `derived-safe-integer` |
 | EXP-021 | maxFrames 等于上界 | resolver 通过 |
 | EXP-022 | maxFrames 小于上界 | resolver 返回 max-frames diagnostic |
 | EXP-023 | maxDurationMs 等于 logical 上界 | resolver 通过 |
@@ -301,6 +309,16 @@ parser 只负责 shape/局部 union。duplicate id、item.space、kind/channel�
 | EXP-026 | maxOutputBytes 输入 | 只验证并保留正 safe integer；actual bytes 留给 publisher gate |
 | EXP-043 | formats 顺序 | default override 与 explicit 都保留首次请求顺序，不按后端或字母重排 |
 | EXP-044 | formats 空/重复 | 空数组或重复 format 失败，不静默去重或补 default |
+
+Export parser 固定顺序：root=`record -> mode required -> known mode -> variant required -> variant unknown -> variant children`。default children=`policy -> formats`；explicit required/children 顺序=`raster -> timing -> formats -> limits -> lottie -> mp4 -> unsupported`。每个 nested object 均为 `record -> required fields（声明顺序）-> unknown -> values（声明顺序）`；MP4 为 `codec -> pixelFormat -> quality`，quality 再按 codec 的 exact union 校验。多个 unknown 取 `Object.keys` 第一项。default allowedFields=`["mode","policy","formats"]`；explicit allowedFields=`["mode","raster","timing","formats","limits","lottie","mp4","unsupported"]`。
+
+数值/path/constraint 精确映射：scale 非 positive finite -> `positive-finite-number`；frameRate 与 limits/context canvas 非 positive safe -> `positive-safe-integer`；interpolationFrames、durationMs、snapshotCount 非 non-negative safe -> `non-negative-safe-integer`。所有 `AV1_EXPORT_FIELD_REQUIRED` 指向对应 missing leaf；所有 `AV1_EXPORT_VALUE_INVALID` path 指向具体 leaf；derived overflow path 固定为 `["snapshotCount"]`、constraint=`derived-safe-integer` 且省略不精确 derived actual。context canvas 根非 object 指向 `["canvas"]`/`object`，width/height 指向各 leaf。resolver 首错=`request policy support -> snapshotCount -> canvas record -> canvas width -> canvas height -> derived duration -> derived frames -> maxFrames -> maxDurationMs`。frame exceed path 固定 `["limits","maxFrames"]`，duration exceed path 固定 `["limits","maxDurationMs"]`。
+
+formats 非数组或空数组在 formats 根使用 `non-empty-array`；非法成员在索引 path 使用 `known-literal`；重复在第二次出现的索引 path 使用 `non-empty-unique-array` 并保留 duplicate actual。合法顺序原样 deep-copy。unknown policy 在 policy path 返回 `AV1_EXPORT_POLICY_UNKNOWN`，`knownPolicies` 固定 `["balanced-v1","fast-preview-v1","quality-v1"]`；known unsupported 的 path 同为 policy，source=`export`、roadmap=`AV1-P4-EXPORT-POLICIES`。MP4 错配在 mp4 根使用 `codec-quality-match`；literal mismatch 指向具体 leaf 并使用 `known-literal`。所有 actual 必须 JSON-safe，不能安全表示时省略。
+
+Resolver 的 explicit `timing.durationMs` 是逻辑时长；default balanced 才计算 `snapshotCount*500`。maxDuration 比较 resolved duration；maxFrames 始终比较共享插值 timeline 的 `pngFrameCount` 上界，与 formats subset 无关。equal 通过、strictly greater 才返回 exceed diagnostic。maxOutputBytes 在 PROG-1 只做 parser positive-safe validation/preserve。canonical policy 比较包含 formats 顺序：default/explicit exact match 带 `balanced-v1`；subset、reorder 或任一字段不同均省略。
+
+Compile guards 必须覆盖 experimental 正向且 stable 根负向的 `ProgramArtifactV1`、Trace/Emit、ExportRequest/default/explicit、`Mp4ExportConfigV1`、Resolved plan、`ProgramParseContextV1`、`ExportParseContextV1`、resolution context、三个函数；并冻结 trace/emit cross-field `never`、default/explicit excess-field、codec/quality XOR、format literal、所有 nested excess-field，以及 Resolved `policyId` 只允许当前 canonical `balanced-v1`。这些 guards 只证明 surface，不算 producer/consumer。
 
 归属约束：PROG-1 负责 ART-001..006/009..012 与 EXP-001..009/012..026/043..044 的 parser/resolver 语义；ART-007/008 属 PROG-3 legacy adapter，EXP-010/011 属 PROG-2 execution，实际 output bytes、staging、commit、rollback 由 export adapter/publisher 的后续测试覆盖。任何切片不得用纯 contract 测试冒充尚未接线的 runtime 行为。
 

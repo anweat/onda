@@ -160,11 +160,14 @@ export interface TraceSourceV1 {
   mode: "trace";
   algorithmJs: string;
   watch: WatchConfigV1;
+  emitJs?: never;
 }
 
 export interface EmitSourceV1 {
   mode: "emit";
   emitJs: string;
+  algorithmJs?: never;
+  watch?: never;
 }
 
 ```
@@ -173,6 +176,7 @@ export interface EmitSourceV1 {
 
 - `version` 必填；未知版本必须失败。
 - source 使用 discriminated union，不允许同时提供 trace/emit 字段。
+- `algorithmJs`/`emitJs` 必须是非空、非纯空白字符串，parser 不 trim；即使 cross-field 的值为 own `undefined`，也按 union 冲突拒绝。
 - `export` 必填，但低能力模型可以使用最小的 default 模式。
 - export 只包含跨后端稳定配置，不暴露 Layout 内部细节。
 - CLI 目录输入由 adapter 转成该对象，核心 pipeline 不再读取隐式文件组合。
@@ -184,11 +188,26 @@ export interface EmitSourceV1 {
 ```ts
 export type ExportRequestV1 = DefaultExportRequestV1 | ExplicitExportRequestV1;
 
+export interface ProgramParseContextV1 { readonly path?: DiagnosticPathV1 }
+export interface ExportParseContextV1 { readonly path?: DiagnosticPathV1 }
+
 export interface DefaultExportRequestV1 {
   mode: "default";
   policy?: "balanced-v1" | "fast-preview-v1" | "quality-v1";
   formats?: Array<"png-sequence" | "lottie" | "mp4" | "keyframes">;
 }
+
+export type Mp4ExportConfigV1 =
+  | {
+      codec: "mpeg4";
+      pixelFormat: "yuv420p";
+      quality: { mode: "encoder-default" };
+    }
+  | {
+      codec: "h264";
+      pixelFormat: "yuv420p";
+      quality: { mode: "crf"; crf: 23 };
+    };
 
 export interface ExplicitExportRequestV1 {
   mode: "explicit";
@@ -211,17 +230,7 @@ export interface ExplicitExportRequestV1 {
     version: "5.12.2";
     frameRate: 30;
   };
-  mp4:
-    | {
-        codec: "mpeg4";
-        pixelFormat: "yuv420p";
-        quality: { mode: "encoder-default" };
-      }
-    | {
-        codec: "h264";
-        pixelFormat: "yuv420p";
-        quality: { mode: "crf"; crf: 23 };
-      };
+  mp4: Mp4ExportConfigV1;
   unsupported: "error" | "report";
 }
 
@@ -246,7 +255,7 @@ interface ResolvedExportPlanV1 {
 - Stage canvas 的 width/height/background 仍由 Manifest 唯一控制；export 只描述编码、时间、资源限制和后端参数，避免双重事实源。
 - explicit 中与未选择格式无关的后端字段仍需通过 schema 给出；resolver 只启用 `formats` 声明的后端，并验证交叉字段一致性。
 - 两种模式必须经过纯函数 `resolveExportRequest()` 转成同一个 `ResolvedExportPlanV1`，核心 layout/renderer/backend 不感知调用者使用了哪种模式。
-- `policyId` 由 canonical resolved value 决定：default balanced 与逐字段等价的 explicit 都得到 `balanced-v1`，其他合法 explicit 省略，因此等价输入保持深度相等。
+- `policyId` 由 canonical resolved value 决定：比较范围包含 raster、timing、formats 的内容与顺序、limits、lottie、mp4、unsupported；default balanced 与当前 resolver context 下逐字段等价的 explicit 都得到 `balanced-v1`，其他合法 plan 省略。default 的 formats override 只有与 policy 默认顺序和值完全相同时才保留 id，subset/reorder 均省略。
 - 默认 policy 的任何行为变化都必须使用新的 policy id，例如 `balanced-v2`，不能原地修改 `balanced-v1`。
 - `ResolvedExportPlanV1` 是内部执行对象，不直接由模型生成。
 

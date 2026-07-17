@@ -229,12 +229,12 @@ interface EncodedArtifactV1 {
 | Code | Source | 必需 details |
 |---|---|---|
 | `AV1_ART_VERSION_REQUIRED` | parser | expected |
-| `AV1_ART_VERSION_UNKNOWN` | parser | expected/actual |
+| `AV1_ART_VERSION_UNKNOWN` | parser | expected/supportedVersions/actual?；non-JSON-safe actual 省略 |
 | `AV1_ART_SOURCE_MISSING` | parser | requiredFields |
 | `AV1_ART_SOURCE_CONFLICT` | parser | fields |
 | `AV1_ART_FIELD_REQUIRED` | parser | field |
 | `AV1_ART_FIELD_UNKNOWN` | parser | field/allowedFields |
-| `AV1_ART_VALUE_INVALID` | parser | constraint/receivedType/actual? |
+| `AV1_ART_VALUE_INVALID` | parser | constraint=`object|non-empty-string|known-source-mode`/receivedType/actual? |
 | `AV1_SMP_N_REQUIRED` | parser | path |
 | `AV1_SMP_N_INVALID` | parser | actual/min/max |
 | `AV1_SMP_FIELD_REQUIRED` | parser | field |
@@ -264,7 +264,7 @@ interface EncodedArtifactV1 {
 | `AV1_EXPORT_MAX_DURATION_EXCEEDED` | export | actual/max |
 | `AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED` | export | actualBytes/maxBytes |
 | `AV1_EXPORT_FIELD_REQUIRED` | export | field |
-| `AV1_EXPORT_VALUE_INVALID` | export | constraint/receivedType/actual? |
+| `AV1_EXPORT_VALUE_INVALID` | export | constraint/receivedType/actual?；含 positive-finite、safe integer、derived-safe-integer 与 exact literal/union |
 | `AV1_EXPORT_POLICY_UNKNOWN` | export | actual/knownPolicies |
 | `AV1_EXPORT_POLICY_UNSUPPORTED` | export | policy/supportedPolicies |
 | `AV1_LEGACY_INPUT_CONFLICT` | parser | files |
@@ -343,6 +343,10 @@ interface ExportResolutionContextV1 {
 
 resolver 不接收文件路径、registry、renderer 实例、layout result 或环境变量。preflight 使用无 macro-switch 跳帧时的帧数上界校验 limits；layout 后 executor 再用实际 switch 数计算最终帧数，该值只能小于等于 preflight 上界。
 
+PROG-1 精确数值谓词：`raster.scale` 为 positive finite number；`timing.frameRate` 为 positive safe integer；`timing.interpolationFrames`、`timing.durationMs`、`context.snapshotCount` 为 non-negative safe integer；三个 limits 与 `context.canvas.width/height` 为 positive safe integer。`timing.durationMs=0` 合法，limits 不允许 0。所有乘加先做安全算术检查；若 `pngFrameCount` 或 default policy 的动态 `durationMs` 不能精确表示为 safe integer，返回 `AV1_EXPORT_VALUE_INVALID`、constraint=`derived-safe-integer`，path 指向 `snapshotCount`，不得产生 Infinity、截断值或不精确的 `actual`。
+
+explicit 的逻辑时长就是其必填 `timing.durationMs`；default balanced 的逻辑时长才由 `snapshotCount * 500` 生成。`maxDurationMs` 与 resolved `timing.durationMs` 比较。`maxFrames` 始终与共享插值 timeline 的无跳帧 `pngFrameCount` 上界比较；它不因 formats subset 改成 Lottie 的 30fps frame index、各格式求和或跳过检查。`lottieFrameCount`/`mp4DurationMs` 只冻结当前 dual-clock 元数据与后续 consumer differential，不是 PROG-1 limit 的另一套口径。
+
 三阶段 limit gate：
 
 1. resolver preflight：按无跳帧上界检查 maxFrames/maxDuration；
@@ -357,6 +361,7 @@ resolver 不接收文件路径、registry、renderer 实例、layout result 或�
 - D-EXP-003 若接受，MP4 config 使用 codec discriminated union：`{codec:"mpeg4",pixelFormat:"yuv420p",quality:{mode:"encoder-default"}}` 或 `{codec:"h264",pixelFormat:"yuv420p",quality:{mode:"crf",crf:23}}`；balanced-v1 推荐前者，h264 另开行为变更与部署 golden；
 - fast-preview-v1/quality-v1 的关闭路线为 AV1-P4-EXPORT-POLICIES，unsupported code 为 `AV1_EXPORT_POLICY_UNSUPPORTED`，关闭测试为 EXP-027..034。
 - default formats override 与 explicit formats 都必须是非空、无重复数组，并保持请求中的首次出现顺序；不得排序、去重或为空数组补默认值（EXP-043/044）。
+- parser 对 default 缺失 policy/formats 不物化默认；resolver 将缺失 policy 解释为 `balanced-v1`。known-but-unsupported policy 可以通过 shape parser，只在 resolver 返回 `AV1_EXPORT_POLICY_UNSUPPORTED`；unknown policy 在 parser 返回 `AV1_EXPORT_POLICY_UNKNOWN`。完整 canonical plan（包括 formats 值与顺序）与当前 context 下 balanced 表深度相等时才带 `policyId:"balanced-v1"`；default subset/reorder override 同样省略 id。
 
 D-EXP-001..004 的行为保持候选：
 

@@ -69,13 +69,17 @@ export type DiagnosticCodeV1 =
 
 export interface DiagnosticDetailsByCodeV1 {
   AV1_ART_VERSION_REQUIRED: { expected: string };
-  AV1_ART_VERSION_UNKNOWN: { expected: string; actual: JsonValueV1 };
+  AV1_ART_VERSION_UNKNOWN: {
+    expected: "1";
+    supportedVersions: ["1"];
+    actual?: JsonValueV1;
+  };
   AV1_ART_SOURCE_MISSING: { requiredFields: string[] };
   AV1_ART_SOURCE_CONFLICT: { fields: string[] };
   AV1_ART_FIELD_REQUIRED: { field: string };
   AV1_ART_FIELD_UNKNOWN: { field: string; allowedFields: string[] };
   AV1_ART_VALUE_INVALID: {
-    constraint: "object" | "non-empty-string";
+    constraint: "object" | "non-empty-string" | "known-source-mode";
     receivedType: string;
     actual?: JsonValueV1;
   };
@@ -175,9 +179,11 @@ export interface DiagnosticDetailsByCodeV1 {
       | "object"
       | "non-empty-string"
       | "finite-number"
+      | "positive-finite-number"
       | "safe-integer"
       | "positive-safe-integer"
       | "non-negative-safe-integer"
+      | "derived-safe-integer"
       | "non-empty-array"
       | "non-empty-unique-array"
       | "known-literal"
