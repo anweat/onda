@@ -351,21 +351,97 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 
 ## 6. AV1-P0-T3-PROG-2 / AV1-P2-promote：Consumer 与稳定晋升
 
+在执行本节 PROG-2 前，必须先完成 `FOUNDATION_PORTS_AND_SECURITY_PLAN.md` 的 FND-1、FND-2、FND-3A、FND-4、FND-FACTS。旧 PROG-2 提示词只作为目标约束；前置未通过时一律 Request changes。
+
+### 6.0 AV1-P0-T3-FND-1：Interpreter V1 watch consumer
+
+```text
+路线编号：AV1-P0-T3-FND-1
+目标：在 interpreter 内建立 private TraceWatchPlan，让 legacy WatchConfig 与 WatchConfigV1 分别映射到同一执行 IR；不得由 orchestrator 合成 component/into/label/highlight_on/assertions。
+允许修改：packages/interpreter/** 与专属测试；不得修改 contracts/orchestrator/CLI。
+任务：先写 FND-WATCH-001..008；只保留 interpreter 实际消费的 identity/x/y/sampling/scope；private plan 将 identity 明确物化为 by_value/by_index、targets 明确物化为有序数组、scope 明确物化为 entry（缺失=global）；V1 缺失 targets=全部声明 channels，legacy 缺失 targets=[] 保持旧语义。实现 package-private V1 trace consumer并与 legacy fixtures 做 SnapshotLog differential。FND-1 返回 package-private typed outcome，不猜 public diagnostic。FND-1 不修改 package root/exports；FND-PORT-PROMOTE/PROG-2R 集成 checkpoint 再由 leaf owner增加 experimental subpath export并立即由 orchestrator 消费。
+扩展要求：module-owned importer/checker/mapper；未知 variant 明确失败；不建立中央解释器 mapping；不导出无 consumer 的扩展注册表。
+验收：差分字段完整、无 fallback、无反向依赖、定向/full test/build PASS。
+```
+
+### 6.0.1 AV1-P0-T3-FND-2：Manifest V1 compiler
+
+```text
+路线编号：AV1-P0-T3-FND-2
+目标：ManifestV1 直接编译为 StageIR，结构化 AnchorRefV1 不经过 legacy dotted string。
+允许修改：packages/manifest/** 与专属测试；不得修改 contracts/orchestrator/CLI。
+任务：先写 FND-MFT-001..010；共享 private compile primitives；分别保留 legacy/V1 input adapter；direct bind 不补 snapshot.；dot-containing node/anchor 必须无歧义；indicator 必须直接编译为 layoutRole+anchorTo。只测试内建 cartesian2d/space semantic checker，禁止为未来 custom check 创建空 registry/hook。FND-2 不修改 package root/exports；FND-PORT-PROMOTE/PROG-2R 集成 checkpoint 再由 leaf owner 增加 experimental subpath export并立即由 orchestrator 消费。
+扩展要求：space importer/check/map 和 custom check 归 manifest/space 模块；projection/camera/FOV 只保留需求，不导出 dormant port。
+验收：StageIR differential、structured anchor negative/positive、无 lossy stringify、无反向依赖、定向/full test/build PASS。
+```
+
+FND-1 与 FND-2 可以并行，但文件所有权必须严格分离。二者 PASS 后再启动以下只读审核：
+
+```text
+路线编号：AV1-P0-T3-FOUNDATION-REVIEW
+只读审阅，不修改文件。分别核验：legacy/V1 adapter 是否在叶子模块；private IR 是否泄漏；orchestrator 是否承担底层 glue；结构化 anchor 是否被 stringify；unknown/unsupported 是否 fallback；扩展 importer/checker/mapper 是否模块自有；Conda/node:vm/Docker availability 是否被误报为 sandbox。
+输出 Fact/Inference/Gap、接口/producer/consumer/所有权矩阵、Critical/Important/Suggestion 和 PASS | Request changes。
+```
+
+### 6.0.2 AV1-P0-T3-FND-3A/4/FACTS：Execution result 与 renderer/export seam
+
+```text
+路线编号：AV1-P0-T3-FND-3A/4/FACTS
+前置：FND-1/FND-2 与独立复审 PASS。
+目标：FND-3A 由单一 contracts owner同时完成 D-EXEC-001/002/003 与 D-CAP-004：FormatResult not_attempted、interpreter source/codes/details/mapping、AV1_CAP_INVENTORY_INVALID、AV1_FORMAT_UNSUPPORTED 仅允许 Lottie/MP4 精确 capability、format/cause discriminated AV1_FORMAT_FAILED（PNG/keyframes 禁止 capabilityId）与 AV1_OUTPUT_ARTIFACT_INTEGRITY_FAILED；AV1_OUTPUT_HANDOFF_INVALID 延后到 PUB-PORT-PROMOTE 与 acquisition 首个 consumer 原子增加。分离 renderer-owned Uint8Array/JsonValue candidate、public canonical immutable string artifact 和 orchestrator-private opaque VerifiedPublishBatch；candidate 无 logicalArtifactId/integrity，assembler 才生成 `${format}:${artifactIndex}` logicalArtifactId、byteLength/SHA-256，递归冻结 result，并以 module-private WeakMap 保存 private trust anchor；public content/integrity 仅观察。全部配正负 guards/contract tests。FND-4 围绕现有 PNG/Lottie 建立 PNG/Lottie/keyframes 窄内存 candidate seam；`EncodedArtifactCandidateV1` 是 `@onda/renderer/experimental` exported type，package root/stable 不导出，并与 PROG-2R 首次 consumer 同 checkpoint 接线；仅生产现有 Lottie capability facts。FND-FACTS 由 emit/space/renderer adapters 分别生产首批 facts，其中 `packages/renderer/src/export-adapter-v1.ts` + test 作为 FND-FACTS-EXPORT，无 I/O 地生产 pure MP4 unsupported fact/provider 和窄 executor dependency，聚合留给 PROG-2R。
+禁止：FND-3A 之外的 leaf agents 并发修改 contracts；FND-4 提前建立完整 RenderPlan、虚构 PNG/keyframes capability ID、预报 emit/MP4 supported、orchestrator/renderer 直接写 final、在 central executor 硬编码 backend mapping；FND-FACTS-EXPORT 执行 ffmpeg 或 I/O。
+验收：FND-4 只验证内存产物、producer-owned facts/checker 和无 I/O；FND-EXEC-001/002、FND-ARTIFACT-001..007、EXP-010/011 与 post-encode actual byte gate 归 PROG-2R；PUB-007 integrity snapshot 及 staging/commit/rollback 归 PUB-1；全量 gate与 API/security/test 独立复审 PASS。
+```
+
+### 6.0.3 AV1-P0-T3-FND-PORT-PROMOTE：Leaf experimental ports
+
+```text
+路线编号：AV1-P0-T3-FND-PORT-PROMOTE
+原子集成前置：FND-1/FND-2/FND-3A/FND-4/FND-FACTS 独立 PASS；PORT 不得作为 PROG-2R 的已完成前置或单独提交。
+目标：由三个 leaf owners 分别为 interpreter、manifest、renderer 增加最小 ./experimental subpath/export，只暴露 orchestrator 将立即消费的 trace/compile/encode/fact provider；interpreter leaf 自己将 private failure 映射为冻结的 ResultV1 diagnostic；private IR、checker registry 和未消费扩展不得导出。
+允许修改：三个 leaf package 各自 package.json + experimental barrel；另允许 interpreter experimental adapter/wrapper 与专属 test 承担 private outcome -> ResultV1 映射；leaf 共最多 8 个主要文件，不得修改 contracts/CLI/orchestrator runtime。
+集成规则：leaf 最多 8 files + orchestrator 最多 4 files 处于同一工作树、同一 green checkpoint 和同一提交；禁止把映射逻辑塞进 barrel、深路径 import、提前 root export 或形成中间 dormant commit。
+验收：public-surface compile guards、interpreter mapping test、每个 export 的 production caller、CodeGraph caller/impact、无循环依赖、全量 test/build。
+```
+
+### 6.0.4 AV1-P0-T3-PROV-PORT-PROMOTE + PROV-1 + CLI-PROVIDER-1
+
+```text
+路线编号：AV1-P0-T3-PROV-PORT-PROMOTE + PROV-1 + CLI-PROVIDER-1
+前置：FND-PORT-PROMOTE+PROG-2R、PROG-3、PUB-PORT-PROMOTE+PUB-1 PASS。
+允许修改：orchestrator 新 runner-v1.ts、schema-v1.ts、专属 test、experimental barrel/package export map，以及 CLI 显式 generate-v1 command integration/test；最多 9 个主要文件。禁止修改现有 runner.ts、orchestrator root index.ts、legacy result/options/default command。
+目标：新增 `runProviderArtifactV1` 与 orchestrator-owned experimental attempt/result algebra，只从 `@onda/orchestrator/experimental` 导出；同一 checkpoint 的首个 production consumer 是显式 opt-in `onda generate-v1`。provider 只生产 unknown candidate artifact；runner 调 V1 parser/executor。固定 MAX_ATTEMPTS_V1=3 且不接受 maxRetries；每轮 outcome 精确区分 provider_failed、parse_failed、execution_failed、execution_succeeded；成功时 CLI 把 runner 返回的同一 execution 对象交给 publisher integration，由它调用 internal `acquireVerifiedPublishHandoffV1` 后发布，batch 不进入 experimental result且不得重复执行。仅当 parse/execution failed 的全部 error source 属 parser/interpreter/manifest/layout 时 retry，任一 capability/renderer/export error 立即 non_retryable；耗尽返回最后 attempt diagnostics，不假设存在 execution；provider throw/reject 不 retry，返回无 public diagnostics 的 sanitized provider_call_failed variant。现有 `generateProgram/GenerateProgramResult/GenerateProgramOptions.maxRetries` 与默认 `onda generate` 完全不变。
+验收：experimental 正向/root 负向、CodeGraph 唯一 production caller、CLI command integration、INT-003、PROV-001..006（含 INT-005）；四种 result variants 字段互斥、attempt 连续、first success、parse retry success、execution retry success、exact 3 parse/execution exhaustion、non-retryable single call、provider reject single call/sanitized result、diagnostic identity；legacy generation characterization 不变；定向/full test/build 与独立 review PASS。
+```
+
+### 6.0.5 AV1-P0-T3-PUB-PORT-PROMOTE + PUB-1：CLI publisher
+
+```text
+路线编号：AV1-P0-T3-PUB-PORT-PROMOTE + PUB-1
+前置：原子 FND-PORT-PROMOTE + PROG-2R checkpoint PASS。
+允许修改：单一 contracts owner 的 handoff diagnostic targeted amendment/guards，orchestrator internal publish handoff/materializer、专属 test、package export map/import-allowlist guard，以及 packages/cli/src/export-publisher-v1.ts、专属 test 和一个 CLI integration file；最多 10 个主要文件。
+目标：CLI publisher integration 只把同一 frozen successful execution 交给 internal `acquireVerifiedPublishHandoffV1`；acquisition 只凭 WeakMap identity 返回 opaque handoff，failed/foreign/clone/substituted result 以 AV1_OUTPUT_HANDOFF_INVALID 拒绝；低层 publisher 仍只接受 `{execution,verifiedBatch}`，materializer 完全不读取 public content/byteLength/integrity，只对 private canonical bytes/trusted metadata 按 canonicalization→byteLength→digest 自检并写新 copy；实现 staging/commit/rollback/recovery。`@onda/orchestrator/internal/publish-v1` 是技术上可导入但无 semver 承诺的 internal/unsupported surface；静态 allowlist 只允许 CLI publisher 生产导入，root/experimental 不回导。execution failed 时不 acquisition/不 publisher。
+禁止：重算 capability、改写 ExecutionResult、解释 StageIR、把绝对路径/命令/原始异常写入公共 diagnostic。
+验收：CAP-010、PUB-001..008；成功 acquisition→publish、failed-no-batch、foreign/clone/substituted identity、negative re-export/allowlist、稳定 logicalArtifactId、伪造/替换 handle、同时篡改 public content+digest 不改变写盘/不能绕过 max gate、首错顺序、canonical-byte equality、Windows 路径/设备名/UNC/traversal、commit fault injection、recovery；全量 gate与独立 review PASS。
+```
+
 ```text
 路线编号：AV1-P0-T3-PROG-2
-目标：在 @onda/orchestrator 建立唯一纯内存 executor，并同时建立真实 transitional legacy-ops port，消费 PROG-1 experimental ProgramArtifactV1。
+目标：在 FND-1/FND-2/FND-3A/FND-4/FND-FACTS PASS 后，通过 FND-PORT-PROMOTE 让 leaf experimental exports 与首个 orchestrator imports 同 checkpoint 接线，再建立唯一纯内存 executor 和真实 transitional legacy-ops port，消费 PROG-1 experimental ProgramArtifactV1。
 允许修改：packages/orchestrator/src/execute.ts、legacy-ops.ts、execute.test.ts、src/index.ts；最多 4 个主要文件。
 禁止修改：contracts、CLI I/O、layout/renderer 行为、legacy emitter 安全实现。
 
 任务：
 1. 先写 differential/integration test。
 2. trace V1 执行成功并保持 characterization。
-3. emit V1 parse 成功，但 execution 返回 AV1_EMIT_ISOLATION_REQUIRED；不得调用 traceEmit、不得写 final。
+3. V1 executor API 不接受/读取 allowEmit；emit parse 成功但 execution 返回 exact AV1_EMIT_ISOLATION_REQUIRED；不得调用 traceEmit/traceCode/manifest/layout/encoder。用静态 dependency audit 证明 execute.ts 无 fs/CLI/publisher import。
 4. executor 禁止 fs/provider/CLI/env 依赖；逐格式 result/error/report 来自冻结契约。
 5. legacy emit characterization 继续成功只为行为基线，不代表 V1 部署支持。
 6. 定义并真实测试 LegacyOpsExecutionRequest/executeLegacyOpsRequest；它进入共同 post-source pipeline，不进入 contracts/ProgramArtifact/provider。
+7. 全部编码后汇总 verified `status:produced` artifact lengths；超限保留各 format status，追加 job-level `AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED` 并令 execution failed；静态依赖审计证明 executor 无 publisher import。
+8. 汇总前 runtime 验证 private encoder candidate：kind/content XOR、JSON-safe、固定 UTF-8/base64 canonicalization、declared byteLength 与重算值一致；生成含稳定 logicalArtifactId 的 public immutable string artifact，递归冻结 result；owner-isolated canonical bytes/length/digest 存入绑定 result identity 的 private opaque verified batch；错配使所属 format failed/invalid_encoded_artifact；安全求和溢出使用冻结 sentinel。
 
-验收：INT-001..006、SEC-EMIT-001..004、CAP-001..020；trace 成功、V1 emit 明确 unsupported、旧 fixture 不变。
+验收：INT-002、INT-004(V1 half)、INT-006(core propagation)、SEC-EMIT-001..003、CAP-001..009 与 CAP-011..020 的 execution 部分、EXP-010/011 execution-only、FND-EXEC-001/002、FND-ARTIFACT-001..007、FND-LIMIT-001；trace 成功、V1 emit 明确 unsupported、旧 fixture 不变。INT-001/INT-006 CLI presentation 归 PROG-3；INT-003/005 归 PROV-1；CAP-010 与 publisher handoff 归 PUB-1。
 ```
 
 ```text

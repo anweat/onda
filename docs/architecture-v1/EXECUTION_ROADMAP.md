@@ -135,12 +135,15 @@ Remove-Item Env:ONDA_ENFORCE_ARCH_V1_FIXTURE_REVIEW
 5. `ManifestV1`：随后冻结并实现最小 experimental parser；扩展/投影按模块所有权门禁，不预埋 dormant stable API；
 6. deep-schema checkpoint：旧 V1 parse-equivalence、module-owned import/check/map、projection/FOV ownership 与双审；
 7. `PROG-1`：contracts experimental artifact/parser/resolver（最多 4 文件）；
-8. `PROG-2`：orchestrator 唯一 executor consumer与 legacy-ops port（最多 4 文件）；
-9. `PROG-3`：CLI legacy-directory adapter producer（2 文件）；三个 program stacked slices 串行且暂不提升 stable；
-10. PROG-3 合并后，`AV1-P0-T3-layout` private compatibility skeleton 与 `AV1-P0-T3-render` timeline inventory 可按包并行；
-11. Checkpoint P0.3-Skeleton：layout/renderer 差分、unsupported contract、全量 test/build、所有权表与独立 review；
-12. `AV1-P0-T3-descriptor`：先接 registry consumer，再串行接 context consumer；
-13. `AV1-P0-T3-skeleton-test`：最小主线 import、unsupported、TODO inventory contract tests。
+8. `FOUNDATION`：按 `FOUNDATION_PORTS_AND_SECURITY_PLAN.md` 先完成 FND-1/FND-2、FND-3A result amendment、FND-4 窄 renderer seam、FND-FACTS 首批 leaf producers；FND-1/FND-2 可按包并行，FND-FACTS 按 owner 并行；
+9. `FND-PORT-PROMOTE + PROG-2R`：leaf experimental subpath export 与 orchestrator 首次 import 同一集成 checkpoint 接线；随后建立唯一纯内存 executor 与 legacy-ops port；V1 emit 在隔离 gate 关闭前保持 unsupported；
+10. `PROG-3`：CLI legacy-directory adapter producer（2 文件）；program slices 串行且暂不提升 stable；
+11. `PUB-PORT-PROMOTE + PUB-1`：orchestrator internal/unsupported verified handoff/materializer 与 CLI-owned publisher 首次 import 同 checkpoint 接线；用 export-surface/consumer-allowlist guard 约束该技术上可导入的 subpath；publisher 只消费 private trust anchor，完成 produced-only staging、commit、rollback；
+12. `PROV-PORT-PROMOTE + PROV-1 + CLI-PROVIDER-1`：`runProviderArtifactV1` 与其 experimental result algebra、显式 `onda generate-v1` 首个 production consumer 同 checkpoint 接线；现有 `generateProgram/maxRetries` 与默认命令不变；
+13. PROG-3/PUB/PROV-CLI 合并后，`AV1-P0-T3-layout` private compatibility skeleton 与后续完整 RenderPlan 可按包并行；
+14. Checkpoint P0.3-Skeleton：底层端口、layout/renderer 差分、unsupported contract、全量 test/build、所有权表与独立 review；
+15. `AV1-P0-T3-descriptor`：先接 registry consumer，再串行接 context consumer；
+16. `AV1-P0-T3-skeleton-test`：最小主线 import、unsupported、TODO inventory contract tests。
 
 P0.3 render 切片不创建 dormant `RenderPlan`；完整 private RenderPlan 在 P4 由 planner producer 与两个 backend consumer 同切片接线。
 
@@ -302,7 +305,7 @@ Phase 0.3 设计冻结至少必须明确：
 ### Wave 1.5：完整骨架（先串行冻结、再按包有限并行）
 
 - CF-1 接受后，由同一 contracts owner 串行完成 CF-2 stable/experimental 与 CF-3 capability/error；
-- Checkpoint CF-B 后先完成 export-policy diagnostic targeted amendment、Sampling/Anchor experimental prerequisites、WatchConfigV1 parser、ManifestV1 parser 与 deep-schema checkpoint；之后再串行完成 PROG-1 contracts experimental、PROG-2 orchestrator executor/legacy port、PROG-3 CLI adapter；每项 2–4 个主要文件；
+- Checkpoint CF-B 后先完成 export-policy diagnostic targeted amendment、Sampling/Anchor experimental prerequisites、WatchConfigV1 parser、ManifestV1 parser 与 deep-schema checkpoint；PROG-1 后插入 FOUNDATION gate：FND-1 interpreter 与 FND-2 manifest 可并行，之后按 FND-3A result amendment -> FND-4 窄 renderer seam -> FND-FACTS leaf producers 收口；FND-PORT-PROMOTE 与 PROG-2R 在同一集成 checkpoint 接线；随后 PROG-3 -> PUB-PORT-PROMOTE+PUB-1 串行；最后 PROV-PORT-PROMOTE+PROV-1 与显式 CLI-PROVIDER-1 consumer 原子接线；
 - PROG-3 合并后，layout private compatibility skeleton 与 renderer timeline inventory 才可并行，且禁止修改 contracts；
 - Checkpoint P0.3-Skeleton 汇合两包差分、unsupported contract、全量 test/build 和独立 review；
 - descriptor 骨架只有在 registry capability consumer 已定义后落地；
@@ -331,16 +334,18 @@ descriptor 契约、registry 派生机制和 context generator 先串行锁定�
 | baseline commit | 已满足 | HEAD 为 `e5a6c71` |
 | 本地测试 | 已满足 | 最终 18/18 文件、190/190 tests 通过 |
 | 本地构建 | 已满足 | 9 个包 `tsc -b` 通过 |
-| 隔离部署环境 | 已满足 | Node 22.23.1 + pnpm 9.12.0；空 store frozen install、190/190 tests、9/9 build、原生 PNG 通过 |
+| 隔离部署环境 | 已满足 | Node 22.23.1 + pnpm 9.12.0；空 store frozen install、190/190 tests、9/9 build、原生 PNG 通过；本机 Conda 26.1.1 可用 |
+| V1 emit 安全隔离 | 未满足 | Conda/独立依赖环境不等于运行时 sandbox；独立低权限进程、ambient authority/IPC/resource/process-tree 控制与 abuse tests 尚未实现 |
 | dirty tree 策略 | 未满足 | 现有未跟踪目录/文档需保留并确认跟踪策略 |
 | baseline tag/remote | 未执行 | 涉及 Git/远端状态，需单独授权 |
 | fixture 人工审阅 | 已满足 | 用户接受布局缺陷为行为基线；40/40 metadata reviewed，review gate 15/15 通过 |
 | Phase 0.3 contract freeze | CF-A PASS | 用户于 2026-07-15 接受推荐决策整包；30 项 Accepted，D-CLK-001 作为 behavior debt Deferred；允许按 DAG 启动 CF-2 |
 | CF-2 stable/experimental | PASS | 无 consumer 的 6 个顶层 dormant 类型已移至 `@onda/contracts/experimental`；包自引用、公开入口、深路径拒绝、兼容性和全量回归通过；两路独立复审 PASS |
 | CF-3 diagnostic/capability | CF-B PASS | experimental Diagnostic/Result/Capability contract 与不变量完成；20/20 files、198/198 tests、9/9 build；API/test/security 三路复审 PASS；runtime consumer 保持在 PROG-2 |
+| FOUNDATION design checkpoint | PASS | legacy/V1 parser 与部署/sandbox 事实已复核；底层 ports、candidate/verified artifact、private publish trust anchor、provider attempt algebra 与原子 consumer DAG 已冻结；API/DAG + security/test 双审 PASS；25/25 files、372/372 tests、9/9 build |
 | 远端 CI | 延后 | 不阻断当前 Phase 0/1；在收口/发布准备阶段补齐 |
 
-因此当前允许继续：Sampling/Anchor、targeted amendment、deep-schema 决策、WatchConfigV1 与 ManifestV1 experimental parser 均已 PASS；deep-schema checkpoint 已关闭，下一步重新执行 PROG-1 自动 preflight。当前不应执行：在 PROG-1 preflight PASS 前写 artifact/export parser、把文档级 module/projection port 导出为 dormant API、越过 PROG-1 启动 PROG-2/PROG-3、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
+因此当前事实是：PROG-1 experimental parser/resolver 已 PASS，但没有生产调用者；legacy orchestrator 可作为差分基线，不能视为 V1 executor。下一步执行 `FOUNDATION_PORTS_AND_SECURITY_PLAN.md` 的 FND-1/FND-2 设计与实现检查点。当前不应执行：直接启动原 PROG-2/PROG-3、提前导出 leaf V1 端口、让 orchestrator 合成 legacy watch/anchor 数据、把文档级 module/projection port 导出为 dormant API、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
 
 ## 10. 完成定义
 

@@ -51,12 +51,16 @@ CF-1 只有在以下条件同时成立时通过：
 | D-DIAG-001 | Accepted | Diagnostic 基础字段、segment-array path、message 兼容性和稳定排序按 `7 冻结。 | I-004 | DIAG-001..007 |
 | D-DIAG-002 | Accepted | parser/resolver 使用 ResultV1；execution value 单独表达 complete/partial 与逐格式状态。 | partial 语义闭合 | DIAG-008..012 |
 | D-DIAG-003 | Accepted | 本阶段稳定 code/details 表按 `7.3 冻结；映射不得丢 elements/suggestions。 | I-004 | DIAG-013..020 |
+| D-EXEC-001 | Accepted | `FormatResultV1` 增加带 `blockedBy` 的 `not_attempted`；所有分支保持 exact requested-format order/cardinality。 | 自动 API/DAG + security/test checkpoint，2026-07-17 | FND-EXEC-001/002；CAP-007..020 |
+| D-EXEC-002 | Accepted | trace job-level failure 使用 `AV1_SOURCE_EXECUTION_FAILED/NO_SNAPSHOTS`，不把未运行 backend 伪装为 format failed。 | 自动 API/DAG + security/test checkpoint，2026-07-17 | FND-WATCH-008；FND-EXEC-001 |
+| D-EXEC-003 | Accepted | renderer-owned candidate 与 public encoded artifact 分离；public content/integrity 仅观察且 result 递归冻结；internal acquisition 仅凭同一 successful result identity 取得 private batch，publisher 不以 public 字段为信任根，按 canonicalization→length→digest 自检并写 private copy。 | 自动 API/DAG + security/test checkpoint，2026-07-17 | FND-ARTIFACT-001..007；FND-LIMIT-001；PUB-007/008 |
 | D-STAB-001 | Accepted | stable/experimental/private/transitional 的类型级清单按 `8.1。 | I-003 | API-001..006 |
 | D-STAB-002 | Accepted | dormant 字段/union member 按 `8.2 删除、V1 排除或 transitional，不只移动顶层类型。 | API review | API-007..012 |
 | D-STAB-003 | Accepted | 无仓库 consumer 的 dormant 根导出直接移动到 experimental；迁移说明记录 breaking surface。 | CodeGraph impact | API-013..015 |
 | D-CAP-001 | Accepted | capability inventory producer 属 backend/adapter，orchestrator executor 聚合，CLI 只呈现。 | C-003 / I-006 | CAP-001..006 |
 | D-CAP-002 | Accepted | unsupported:error/report 对能力缺失的发布语义按 `9。 | C-003 | CAP-007..012 |
 | D-CAP-003 | Accepted | 能力检查后 runtime format failure 也进入逐格式状态机；禁止“complete + mp4Error”。 | I-010 | CAP-013..020 |
+| D-CAP-004 | Accepted | inventory missing/duplicate 使用 exact `AV1_CAP_INVENTORY_INVALID`；preflight/content/runtime diagnostics 按 owner 与 policy 冻结。 | 自动 API/DAG + security/test checkpoint，2026-07-17 | CAP-004/007..020 |
 | D-EXP-001 | Accepted | resolver 纯上下文与 timing 换算按 `10.1；balanced-v1 精确候选按 `10.2。 | timing drift | EXP-001..008 |
 | D-EXP-002 | Accepted | 当前只支持 `balanced-v1`；fast-preview/quality 返回 `AV1_EXPORT_POLICY_UNSUPPORTED`，直至后续路线建立基线。 | 无行为证据 | EXP-009..012 |
 | D-EXP-003 | Accepted | balanced-v1 先保持当前 mpeg4；h264 作为单独可观察行为变更。 | 当前 fixture/CLI | EXP-013..016 |
@@ -170,11 +174,18 @@ type ResultV1<T> =
 
 ### 7.2 Execution value
 
+2026-07-17 FOUNDATION amendment（Accepted；自动 API/DAG + security/test 双审 PASS）：早期 source/manifest/layout/capability/limit 阻断必须仍满足 exact requested-format order/cardinality，因此增加显式 `not_attempted` variant；不能用 `failed` 冒充未调用的 backend。
+
 ```ts
 type FormatResultV1 =
   | { format: RequestedFormatV1; status: "produced"; artifacts: EncodedArtifactV1[] }
   | { format: RequestedFormatV1; status: "unsupported"; diagnostics: DiagnosticV1[] }
-  | { format: RequestedFormatV1; status: "failed"; diagnostics: DiagnosticV1[] };
+  | { format: RequestedFormatV1; status: "failed"; diagnostics: DiagnosticV1[] }
+  | {
+      format: RequestedFormatV1;
+      status: "not_attempted";
+      blockedBy: "source" | "manifest" | "layout" | "capability" | "limit";
+    };
 
 interface ExecutionValueV1 {
   completion: "complete" | "partial";
@@ -207,19 +218,45 @@ interface PipelineResultV1 {
   publish: PublishResultV1 | { status: "not_attempted" };
 }
 
-interface EncodedArtifactV1 {
-  kind: "bytes" | "json";
-  mediaType: string;
-  suggestedRelativeName: string;
-  content: Uint8Array | JsonValueV1;
-  byteLength: number;
-}
+type EncodedArtifactV1 =
+  | {
+      kind: "bytes";
+      logicalArtifactId: string;
+      mediaType: string;
+      suggestedRelativeName: string;
+      contentEncoding: "base64";
+      /** Canonical RFC 4648 standard base64, including required padding. */
+      content: string;
+      byteLength: number;
+      integrity: { algorithm: "sha256"; digestHex: string };
+    }
+  | {
+      kind: "json";
+      logicalArtifactId: string;
+      mediaType: string;
+      suggestedRelativeName: string;
+      contentEncoding: "utf8-json";
+      /** Exact no-whitespace JSON.stringify result. */
+      content: string;
+      byteLength: number;
+      integrity: { algorithm: "sha256"; digestHex: string };
+    };
 ```
 
 - report 模式有至少一个 produced 时可 `ok:true`，`completion:"partial"`，unsupported/failed diagnostics 为 warning；
 - 零 produced 或 error 模式任一 requested format 非 produced 时 `ok:false`；
+- source/manifest/layout 早期失败时全部 requested formats 为 `not_attempted`；error 模式 capability preflight 保留对应 unsupported 项，其余项为 `not_attempted`；
+- `blockedBy:"limit"` 只表示 backend 调用前的 frame/duration gate；post-encode actual byte gate 保留已发生的 format statuses，只追加 job-level error 并令 execution failed/publish not_attempted；
+- format 列表在所有成功、部分和失败分支始终保持 exact requested order/cardinality；report 只把 produced artifacts 交给 publisher；
 - 单个 artifact 不允许“缺 layer 但 status=produced”；缺内容使整个格式 unsupported/failed。
-- executor 只返回内存/JSON encoded artifacts，不返回文件路径；CLI export adapter 拥有 staging、commit、rollback；
+- executor 只返回内存/JSON encoded artifacts，不返回文件路径；CLI publisher 拥有 staging、commit、rollback；renderer-owned pure export adapter 只生产 MP4 capability fact/encoding port；
+- renderer experimental port 返回 renderer-owned、非 contracts 的 exported experimental type `EncodedArtifactCandidateV1`，只允许从 `@onda/renderer/experimental` 导入，package root/stable 不导出；可使用 `Uint8Array`/`JsonValueV1` 并携带 declared byteLength，但没有 logicalArtifactId/integrity；该 type 的首次 export 与 PROG-2R 首次 import 在同一原子 checkpoint 接线，不形成 dormant surface；execution assembler 不信任 candidate：先验证 JSON-safe/bytes shape，再一次性规范化为上面的不可变 string representation；bytes 固定 RFC 4648 standard base64（含 padding），JSON 固定无空白 `JSON.stringify` UTF-8；不一致使所属格式 `failed + causeCode:"invalid_encoded_artifact"`；
+- assembler 按 exact requested-format 与该格式 artifact 的零基十进制 index 生成 `logicalArtifactId = `${format}:${artifactIndex}``；它不从文件名推导，也不允许 producer 提供；
+- maxOutputBytes 使用重算后的 verified lengths 安全求和；若总和不能表示为 safe integer，`actualBytes` 使用冻结 sentinel `"greater-than-max-safe-integer"`，不得相信 producer 数值或发生精度截断；
+- execution assembler 对 canonical bytes 计算 lowercase 64-hex SHA-256，并递归冻结 execution result 的对象、数组与 artifact；public content/byteLength/integrity 仅为观察 metadata；只有最终 `execution.ok:true` 才为其 produced artifacts 创建 orchestrator-private `VerifiedPublishBatch`（不可构造 opaque handle + module-private WeakMap backing），保存 canonical bytes、trusted length/digest、logicalArtifactId 和绑定的 frozen result identity；failed execution 没有 batch；调用方不能读取或同步改写该 backing；
+- publisher 不接受裸 `ExecutionResultV1`，只接受 `{execution, verifiedBatch}` private integration handoff；orchestrator-owned materializer 验证 opaque membership/result identity 后，完全不读取 public content/byteLength/integrity，而是对 private canonical bytes 按确定性首错顺序 `canonicalization -> byteLength -> digest` 自检；失败 details 使用 private backing 的稳定 `logicalArtifactId`；全部匹配后才返回一个新 private byte copy，publisher 只写该 copy；同时篡改或替换 public content/digest 不能改变落盘 bytes，也不能绕过 authoritative maxOutputBytes；
+- `@onda/orchestrator/internal/publish-v1` 另提供 `acquireVerifiedPublishHandoffV1(execution)`：只对 WeakMap 中同一递归冻结的 `ok:true` execution identity 返回 opaque handoff；failed execution 返回 `AV1_OUTPUT_HANDOFF_INVALID/reason="execution_not_successful"`，foreign/clone/substituted identity 返回 `reason="unrecognized_execution_identity"`；不执行二次编码、不重新执行 program，不把 batch 加入 experimental result；
+- `VerifiedPublishBatch`/materializer 只允许在 `PUB-PORT-PROMOTE + PUB-1` 与 CLI consumer 同一 checkpoint 通过 `@onda/orchestrator/internal/publish-v1` 接线。该 export-map subpath 技术上可导入，因此明确分类为 internal/unsupported package surface（不承诺 semver），而非“不可见私有 API”；仓库静态 allowlist 只允许 CLI publisher 和 orchestrator 自有测试导入，root/experimental 入口不得回导，不得形成无 consumer 的中间导出；
 - `ExecutionResultV1` 不声称发布状态；CLI publisher 产生 `PublishResultV1`，顶层 pipeline 只组合二者。execution 失败时 publish 必须 `not_attempted`；
 - execution 顶层 diagnostics 是 job-level diagnostics 加上按 requested format 顺序扁平化的 format diagnostics；CLI 只展示顶层列表，format 列表用于精确归因；
 - report 模式可以把 runtime failure 降为顶层 warning 以允许 partial 交付，但 `status:"failed"` 与 causeCode 必须保留，不能改写为普通成功。
@@ -257,12 +294,17 @@ interface EncodedArtifactV1 {
 | `AV1_MFT_ACTION_UNSUPPORTED` | capability | verb/supportedVerbs + roadmap |
 | `AV1_CAP_UNSUPPORTED` | capability | capabilityId/format |
 | `AV1_EMIT_ISOLATION_REQUIRED` | capability | sandboxPolicyRequired |
-| `AV1_FORMAT_UNSUPPORTED` | renderer/export | format/capabilityId |
-| `AV1_FORMAT_FAILED` | renderer/export | format/capabilityId/causeCode |
+| `AV1_CAP_INVENTORY_INVALID`（FOUNDATION amendment accepted） | capability | capabilityId/constraint=`missing|duplicate` |
+| `AV1_SOURCE_EXECUTION_FAILED`（FOUNDATION amendment accepted） | interpreter | mode=`trace`/causeCode=`interpreter_error|step_limit` |
+| `AV1_SOURCE_NO_SNAPSHOTS`（FOUNDATION amendment accepted） | interpreter | mode=`trace` |
+| `AV1_FORMAT_UNSUPPORTED` | renderer/export | 只允许 `{format:"lottie",capabilityId:"lottie.path.simple"|"lottie.path.general"}` 或 `{format:"mp4",capabilityId:"export.mp4"}`；PNG/keyframes 不得使用此 code |
+| `AV1_FORMAT_FAILED` | renderer/export | cause-discriminated：PNG/keyframes 无 capabilityId；Lottie 精确 Lottie capability；MP4 精确 export.mp4；legacy_mp4_encode_failed 只允许 MP4 |
 | `AV1_OUTPUT_COMMIT_FAILED` | export | generationId/logicalArtifactId/recoveryState |
+| `AV1_OUTPUT_ARTIFACT_INTEGRITY_FAILED`（FOUNDATION amendment accepted） | export | logicalArtifactId/reason=`canonicalization_failed|length_mismatch|digest_mismatch` |
+| `AV1_OUTPUT_HANDOFF_INVALID`（FOUNDATION amendment accepted；PUB-PORT 同 consumer 实现） | export | reason=`execution_not_successful|unrecognized_execution_identity` |
 | `AV1_EXPORT_MAX_FRAMES_EXCEEDED` | export | actual/max |
 | `AV1_EXPORT_MAX_DURATION_EXCEEDED` | export | actual/max |
-| `AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED` | export | actualBytes/maxBytes |
+| `AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED` | export | actualBytes=`safe number|greater-than-max-safe-integer`/maxBytes |
 | `AV1_EXPORT_FIELD_REQUIRED` | export | field |
 | `AV1_EXPORT_VALUE_INVALID` | export | constraint/receivedType/actual?；含 positive-finite、safe integer、derived-safe-integer 与 exact literal/union |
 | `AV1_EXPORT_POLICY_UNKNOWN` | export | actual/knownPolicies |

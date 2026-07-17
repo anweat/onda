@@ -306,7 +306,7 @@ parser 只负责 shape/局部 union。duplicate id、item.space、kind/channel�
 | EXP-023 | maxDurationMs 等于 logical 上界 | resolver 通过 |
 | EXP-024 | maxDurationMs 小于 logical 上界 | resolver 返回 max-duration diagnostic |
 | EXP-025 | context 非有限/非 safe integer/负值 | resolver 返回结构化 invalid-value diagnostic |
-| EXP-026 | maxOutputBytes 输入 | 只验证并保留正 safe integer；actual bytes 留给 publisher gate |
+| EXP-026 | maxOutputBytes 输入 | 只验证并保留正 safe integer；actual bytes 留给 execution/export 的 post-encode/pre-staging gate |
 | EXP-043 | formats 顺序 | default override 与 explicit 都保留首次请求顺序，不按后端或字母重排 |
 | EXP-044 | formats 空/重复 | 空数组或重复 format 失败，不静默去重或补 default |
 
@@ -320,7 +320,7 @@ Resolver 的 explicit `timing.durationMs` 是逻辑时长；default balanced 才
 
 Compile guards 必须覆盖 experimental 正向且 stable 根负向的 `ProgramArtifactV1`、Trace/Emit、ExportRequest/default/explicit、`Mp4ExportConfigV1`、Resolved plan、`ProgramParseContextV1`、`ExportParseContextV1`、resolution context、三个函数；并冻结 trace/emit cross-field `never`、default/explicit excess-field、codec/quality XOR、format literal、所有 nested excess-field，以及 Resolved `policyId` 只允许当前 canonical `balanced-v1`。这些 guards 只证明 surface，不算 producer/consumer。
 
-归属约束：PROG-1 负责 ART-001..006/009..012 与 EXP-001..009/012..026/043..044 的 parser/resolver 语义；ART-007/008 属 PROG-3 legacy adapter，EXP-010/011 属 PROG-2 execution，实际 output bytes、staging、commit、rollback 由 export adapter/publisher 的后续测试覆盖。任何切片不得用纯 contract 测试冒充尚未接线的 runtime 行为。
+归属约束：PROG-1 负责 ART-001..006/009..012 与 EXP-001..009/012..026/043..044 的 parser/resolver 语义；ART-007/008 属 PROG-3 legacy adapter，EXP-010/011 与 actual output bytes gate 属 PROG-2R execution；staging/commit/rollback 属 PUB-1。任何切片不得用纯 contract 测试冒充尚未接线的 runtime 行为。
 
 ### 6.1 骨架与 TODO 测试用例
 
@@ -332,6 +332,43 @@ Compile guards 必须覆盖 experimental 正向且 stable 根负向的 `ProgramA
 | SKL-004 | 请求未实现 backend capability | 按 ExportRequest policy error/report |
 | SKL-005 | TODO inventory | 每个 TODO 有 owner Phase、测试和关闭条件 |
 | SKL-006 | capability registry | 已实现/未实现状态与真实 producer/consumer 一致 |
+
+### 6.2 PROG-2 前置底层端口测试
+
+`FOUNDATION_PORTS_AND_SECURITY_PLAN.md` 的 FND-1、FND-2、FND-3A、FND-4、FND-FACTS 是 INT-002/003 和 PROG-2 的前置，不得以 legacy orchestrator 成功替代。
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| FND-WATCH-001..008 | WatchConfigV1 -> interpreter private plan -> SnapshotLog | identity/targets/scope 在 private plan 显式物化；V1 缺失 targets=全部声明 channels，scope 缺失=global；与 legacy 可表达子集逐字段差分；无 fallback |
+| FND-MFT-001..010 | ManifestV1 -> StageIR | 结构化 anchor/direct bind 无损；含 `.` id 无歧义；indicator 直接编译；unknown adapter 明确失败 |
+| FND-EXEC-001（PROG-2R） | source failed | manifest/layout/全部格式为 `not_attempted`，exact requested order/cardinality 不变 |
+| FND-EXEC-002（PROG-2R） | V1 emit 未隔离 | exact `AV1_EMIT_ISOLATION_REQUIRED`；source/downstream spies 为 0；静态证明无 publisher dependency |
+| FND-ARTIFACT-001 | candidate/public discriminator | `@onda/renderer/experimental` candidate 无 logicalArtifactId/integrity，root 不导出；bytes 只接受 Uint8Array、json 只接受 JsonValueV1；public artifact 只接受 canonical string + exact contentEncoding + assembler metadata；错配编译失败 |
+| FND-ARTIFACT-002 | bytes runtime length/canonicalization | 忽略 producer 信任，重算 Uint8Array.byteLength 并要求 declared non-negative safe/equal；public content 是含 padding的 RFC 4648 base64 |
+| FND-ARTIFACT-003 | JSON runtime encoding | 严格 JSON-safe；public content 固定无空白 JSON.stringify UTF-8 string，byteLength 与 private canonical bytes 一致 |
+| FND-ARTIFACT-004 | declared length mismatch | 所属 format=failed、causeCode=invalid_encoded_artifact，无 artifacts |
+| FND-ARTIFACT-005 | unsafe JSON runtime | cycle/accessor/symbol/sparse/extra-key/non-plain/undefined/function/bigint/non-finite 全部 failed |
+| FND-ARTIFACT-006 | aggregate safe sum | 只汇总 verified lengths；safe-integer overflow 使用 actualBytes sentinel，无截断 |
+| FND-ARTIFACT-007 | identity/freeze/private backing | logicalArtifactId 固定为 format:index；result 递归冻结；producer 原值突变不影响 public result/private backing；expected length/digest 不可由调用方读取后同步改写 |
+| FND-EXP-001（FND-4） | renderer seam/facts | PNG/Lottie/keyframes 内存 producer；只产生已有 Lottie capability facts |
+| EXP-010（PROG-2R） | unsupported=error | unsupported 项保留，其他格式 not_attempted；无 encoder 调用；只断言 execution |
+| EXP-011（PROG-2R） | unsupported=report | 完整 formats 顺序/数量；non-produced 项无 artifacts；只断言 execution |
+| FND-LIMIT-001（PROG-2R） | 实际 bytes 超限 | 保留已经执行的 format statuses；追加 job-level error，execution failed；只断言 execution |
+| FND-DEPLOY-001 | Conda/独立 Node 清洁环境 | frozen install、test、build、PNG 可重建；不宣称 sandbox |
+| FND-SEC-001 | sandbox policy/abuse tests 缺失 | emit capability 必须保持 unsupported |
+
+PUB-1 canonical matrix：
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| PUB-001 | execution complete/partial | 只转交 status=produced 的 artifacts，保持 requested format/内部 artifact 顺序 |
+| PUB-002 | execution failed | verified batch 不生成，publisher 不调用，publish=not_attempted；伪造 handle 不能通过 membership gate |
+| PUB-003 | suggested relative name | 拒绝绝对路径、盘符、UNC、空段、`.`/`..`、NUL、Windows 设备名、规范化重名和 staging-root escape |
+| PUB-004 | clean commit | 同卷 sibling staging + generation manifest 成功替换 final |
+| PUB-005 | commit failure | final->backup/staging->final 失败时 rollback，报告精确 recovery state |
+| PUB-006 | restart recovery | 按 manifest 恢复 clean/backup_restored/manual_recovery_required，不误删上一完整 final |
+| PUB-007 | opaque canonical handoff integrity | 拒绝裸 result/伪造或替换 batch/result identity；materializer 不读 public content/length/digest；test-only private-record fault injection 锁定 canonicalization→length→digest 首错与 logicalArtifactId；同时篡改/替换 public content+digest 不能改变写盘或绕过 max gate；只写新 private copy |
+| PUB-008 | handoff acquisition/visibility | exact frozen ok-result identity acquire 成功并交低层 publisher；failed 不调用 acquire、foreign/clone/substituted identity 返回 `AV1_OUTPUT_HANDOFF_INVALID` 且无 staging；internal subpath 仅 CLI publisher allowlist，root/experimental negative |
 
 ## 7. Layout 迁移测试
 
@@ -399,10 +436,45 @@ Compile guards 必须覆盖 experimental 正向且 stable 根负向的 `ProgramA
 
 | ID | 场景 | 预期 |
 |---|---|---|
-| CAP-001 | rect/text/line/simple path | 两后端成功 |
-| CAP-002 | unsupported complex path | Lottie 返回 capability diagnostic，不静默丢弃 |
-| CAP-003 | macro layout change | 共享 RenderPlan 标记 cut/morph |
-| CAP-004 | local layout change | 允许稳定插值 |
+| REN-CAP-001 | rect/text/line/simple path | 两后端成功 |
+| REN-CAP-002 | unsupported complex path | Lottie 返回 capability diagnostic，不静默丢弃 |
+| REN-CAP-003 | macro layout change | 共享 RenderPlan 标记 cut/morph |
+| REN-CAP-004 | local layout change | 允许稳定插值 |
+
+### 8.4 Canonical capability execution matrix
+
+以下 CAP-001..020 专属于 capability inventory 和逐格式 execution，不与 renderer 的 REN-CAP 编号复用：
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| CAP-001 | 首批 inventory completeness | 五个已冻结 ID 恰好各一项 |
+| CAP-002 | producer identity | emit/space/renderer/export-adapter 与类型映射一致 |
+| CAP-003 | consumer ownership | orchestrator 聚合 renderer-owned export-adapter fact provider；CLI 只呈现 execution/publish 结果，不注入或重算 capability |
+| CAP-004 | missing/duplicate fact | 聚合失败，不猜测默认 support |
+| CAP-005 | supported fact | 有真实 production producer，且不带 closure |
+| CAP-006 | unsupported fact | roadmap/todo/owner/closing task/tests 完整 |
+| CAP-007 | error capability preflight | execution failed，不调用 encoder；publisher 行为归 PUB-002 |
+| CAP-008 | error format cardinality | unsupported 项保留，其他项 not_attempted，顺序不变 |
+| CAP-009 | error unrelated format | 不因其他 backend 可用而静默改写 requested formats |
+| CAP-010（PUB-1） | error publish | publish=not_attempted，上一 final 不变 |
+| CAP-011 | report supported format | produced artifacts 正常保留 |
+| CAP-012 | report unsupported format | unsupported 项仍在原索引，不从列表删除 |
+| CAP-013 | supported 后 runtime failure | 对应 format=status failed，保留 cause diagnostic |
+| CAP-014 | report runtime partial | 至少一项 produced 才 ok:true/partial |
+| CAP-015 | error runtime failure | 任一非 produced 使 execution failed |
+| CAP-016 | zero produced | error/report 均 execution failed |
+| CAP-017 | diagnostic flatten order | job-level 后按 requested format 顺序展开 |
+| CAP-018 | exact one result per format | 无缺项、重复项、重排或隐式新增 |
+| CAP-019 | non-produced artifacts | unsupported/failed/not_attempted 均无名义 artifact |
+| CAP-020 | legacy mp4Error shape | 不得出现 complete + mp4Error；映射为逐格式 failed |
+
+Canonical diagnostic mapping：
+
+- inventory missing/duplicate：`AV1_CAP_INVENTORY_INVALID`，source=capability、severity=error、path absent、details=`{capabilityId,constraint:"missing"|"duplicate"}`；
+- unsupported fact preflight：一般使用 `AV1_CAP_UNSUPPORTED`，emit 唯一例外使用 `AV1_EMIT_ISOLATION_REQUIRED`；error policy 为 error，report policy 为 warning；
+- encoder 接受后发现已建模内容能力不支持：`AV1_FORMAT_UNSUPPORTED` 只允许 Lottie 的精确 path capability 或 MP4/export.mp4；PNG/keyframes 禁止该 code；severity 随 policy；
+- supported 后 runtime failure：`AV1_FORMAT_FAILED` 使用 format/cause discriminated details；PNG/keyframes 禁止 capabilityId；Lottie 只允许 Lottie capability；MP4 只允许 export.mp4；legacy_mp4_encode_failed 只允许 MP4；severity 随 policy；
+- CAP-020 的 legacy `mp4Error` 精确映射 `causeCode="legacy_mp4_encode_failed"`，原始命令/异常不得进入公共 diagnostic。
 
 ## 9. Component Descriptor 测试
 
@@ -437,15 +509,50 @@ Compile guards 必须覆盖 experimental 正向且 stable 根负向的 `ProgramA
 
 ### INT-003 Orchestrator trace generation
 
-mock Provider 返回 trace artifact，validation 与 render 成功。
+PROV-1 owner：mock Provider 返回 trace candidate artifact；runner 调 V1 parser/executor，validation 与 render 成功。provider 本身不执行 source 或生产 ExecutionResult。
 
 ### INT-004 Orchestrator emit generation
 
-allowEmit=false 时拒绝；true 时在资源限制内成功。
+拆分为两条互不替代的断言：
+
+- legacy trusted-local characterization：`allowEmit=false` 时拒绝；显式 true 保持当前行为，仅作兼容基线；
+- V1 deployment execution：V1 API 不接受 legacy `allowEmit`；在 SEC-EMIT gate 完成前返回 `AV1_EMIT_ISOLATION_REQUIRED`，且不得调用 `traceEmit`。只有独立低权限进程、ambient authority/IPC/resource/process-tree 控制和 abuse tests 全部通过后，才允许增加 V1 success 用例。
+
+Canonical SEC-EMIT matrix：
+
+| ID | 场景 | 当前/退出预期 |
+|---|---|---|
+| SEC-EMIT-001 | V1 emit parser | 识别成功，不代表 execution supported |
+| SEC-EMIT-002 | V1 emit executor 当前门禁 | exact `AV1_EMIT_ISOLATION_REQUIRED`：error/capability、path absent、`sandboxPolicyRequired:true`、roadmap from fact |
+| SEC-EMIT-003 | no-execution spies | `traceEmit/traceCode/manifest/layout/encoder` 全部 0 次；静态 dependency audit 证明 executor 无 publisher import |
+| SEC-EMIT-004 | legacy allowEmit | 仅 trusted-local transitional；V1 API 不接受该 flag |
+| SEC-EMIT-010 | OS boundary | 独立低权限进程/identity，不与宿主共享权限边界 |
+| SEC-EMIT-011 | versioned policy | policy artifact 可重建、可审计、版本绑定 result |
+| SEC-EMIT-012 | ambient authority | env/secrets/credentials 默认清空，只给 allowlist |
+| SEC-EMIT-013 | external authority | FS/network/subprocess/syscall/inherited handles 默认禁止或严格限制 |
+| SEC-EMIT-014 | IPC | schema、message bytes/count/rate 全部有限制 |
+| SEC-EMIT-015 | resources | CPU/memory/wall-clock/snapshot/process count 全部有限制 |
+| SEC-EMIT-016 | violation cleanup | timeout/违规终止完整 process tree |
+| SEC-EMIT-017 | temp workspace | 最小权限、生命周期、异常清理/恢复可证明 |
+| SEC-EMIT-018 | security audit | 记录 policy/violation/recovery，且不泄漏 secrets/敏感绝对路径 |
+| SEC-EMIT-019 | platform abuse suite | Windows 与每个实际声明支持的部署平台分别通过 escape/DoS/data-leak matrix |
 
 ### INT-005 Diagnostic retry
 
-第一次返回无效 artifact，第二次修复；diagnostics 必须指向 V1 path/field。
+PROV-1 owner：第一次返回无效 artifact，runner 将 V1 diagnostics 用于有界 retry，第二次修复；diagnostics 必须保留 V1 path/field/details/roadmap。
+
+接线门禁：`runProviderArtifactV1` 与 attempt/result algebra 仅从 `@onda/orchestrator/experimental` 导出，显式 `onda generate-v1` 是同 checkpoint 首个 production consumer；成功 execution 原对象经 CLI publisher integration 调 internal acquisition seam 取得 handoff，不把 batch 加入 experimental result、不重复执行。root `generateProgram/maxRetries` 和默认 `onda generate` characterization 不变。CodeGraph 必须证明 experimental runner 只有该 CLI production caller与专属测试。
+
+PROV-1 canonical matrix（固定 `MAX_ATTEMPTS_V1=3`，本切片无可配置 maxRetries）：
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| PROV-001 | first candidate success | provider 1 次；attempts=[execution_succeeded]；success.execution 为真实同一对象 |
+| PROV-002 / INT-005 | retryable failure then success | parse_failed 与 execution_failed 各一例；全部 error source 属 parser/interpreter/manifest/layout；provider 2 次；第二次收到首轮 readonly/frozen 完整 diagnostics，改写尝试失败；最后 outcome=execution_succeeded |
+| PROV-003 | retry exhaustion | 分别覆盖三次均 parse_failed、三次均 execution_failed 及混合；provider 精确 3 次；reason=retry_exhausted；diagnostics 与第三次 outcome 同一有序列表，parse 路径无 execution |
+| PROV-004 | non-retryable error | 任一 capability/renderer/export error 时 provider 仅 1 次；reason=non_retryable |
+| PROV-005 | provider throw/reject | 不 retry；最后 outcome=provider_failed；reason=provider_call_failed、attempt/maxAttempts；无 public diagnostics，原始异常不进公共 result |
+| PROV-006 | boundary/dependency | provider 只产 unknown candidate，不 import/call interpreter/manifest/renderer，不产 ExecutionResult |
 
 ### INT-006 Unknown component/channel/space
 
