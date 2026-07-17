@@ -298,7 +298,7 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 
 扩展约束：未来原生 fields/variants 走 parse-equivalence gate；module import/check/map 和 projection/FOV 仍为 private 文档约束。无真实 producer/consumer 时不得创建或导出 ModuleRefV1、ProjectionModulePort 或全 unsupported 空实现。
 
-验收：MFT-001..016、默认值等价、unknown/legacy negative matrix、experimental/stable surface guards、全量 test/build、API/test 双审 PASS。
+验收：MFT-001..016；parser 不物化 defaults，默认等价留给后续 manifest consumer differential；unknown/legacy negative matrix、experimental/stable surface guards、全量 test/build、API/test 双审 PASS。
 ```
 
 ## 4.5 deep-schema checkpoint 只读复审代理

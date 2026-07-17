@@ -48,13 +48,13 @@ interface ManifestItemV1 {
 type RoleV1 =
   | "subject"
   | "overlay"
-  | { companion: string }
-  | { comparison: string }
-  | { annotation: AnchorRefV1 }
-  | { indicator: AnchorRefV1 };
+  | { companion: string; comparison?: never; annotation?: never; indicator?: never }
+  | { comparison: string; companion?: never; annotation?: never; indicator?: never }
+  | { annotation: AnchorRefV1; companion?: never; comparison?: never; indicator?: never }
+  | { indicator: AnchorRefV1; companion?: never; comparison?: never; annotation?: never };
 
 type SpaceNodeV1 =
-  | { id: string; adapter: "pixel" }
+  | { id: string; adapter: "pixel"; config?: never }
   | {
       id: string;
       adapter: "cartesian2d";
@@ -62,8 +62,8 @@ type SpaceNodeV1 =
     };
 
 type ScriptStepV1 =
-  | { at: number; do: SayActionV1[] }
-  | { on: string; do: SayActionV1[] };
+  | { at: number; on?: never; do: SayActionV1[] }
+  | { on: string; at?: never; do: SayActionV1[] };
 
 interface SayActionV1 {
   verb: "say";
@@ -109,8 +109,35 @@ Watch parser 的 category 优先级固定，不随对象字段插入位置改变
 - `bind` 只接受直接 channel 名；`snapshot.*` 只由 legacy adapter 转换。
 - 当前原生 action 只有 `say`，且 renderer 已消费的参数规范化为 `args.text`；`bubble` 只属 legacy glue。
 - `Manifest.emphasis`、`ManifestItem.target`、任意 action args、开放式 space config 和 string anchor 均排除。
-- 默认值继续复现当前行为：canvas `1280x720/#111827`；缺少 stage space 时补 `{id:"stage",adapter:"pixel"}`；beat 使用已冻结的现有推导规则。
+- `parseManifestV1` 不物化缺失的 beat/spaces/script/canvas/item.space/style。canvas `1280x720/#111827`、缺少 stage 时前置 `{id:"stage",adapter:"pixel"}`、item 默认 stage、style `{}` 与 beat 推导属于后续 manifest consumer；必须用 compiler differential 复现，纯 parser test 不得宣称已接线。
 - cartesian range 接受有限的二元 number tuple；相等或反向 range 保持当前行为，不静默重排。
+
+### 2.3 Manifest parser exact rules
+
+- `beat` 与 `step.at` 接受有限且 `>= 0` 的 number，允许小数；跨字段 `at > beat` 留给 manifest consumer。
+- canvas 一旦出现，width/height 均必填且为 positive safe integer；background 可缺失，出现时为非空、非纯空白 string。
+- spaces/script/do 可以显式为空并原样保留；items 必须为非空数组。parser 只检查 shape/局部 union，不检查 duplicate id、kind/channel/item/space/role/action target existence；这些属于 manifest compiler/registry。
+- pixel 禁止 config；cartesian2d config 只允许 xRange/yRange；range 为两个有限 number。`geometry2d` 返回 capability unsupported + roadmap `AV1-P3-GEOMETRY`；未知/module/projection adapter 为 invalid。
+- space/item id、item kind、item.space、companion/comparison payload、Say target、script on、canvas background 与 bind 均必须为非空、非纯空白 string，并原样保留、不 trim。bind 还必须是 direct channel；`snapshot.*` 失败而不 strip。`args.text` 接受任意 string，包括空/纯空白；bubble/duration/open args 均失败。
+- legacy `appear/disappear/move/morph/highlight/wait/focus` 返回 capability unsupported + roadmap `AV1-P4-RENDER-ACTIONS`；任意未知 verb 为 invalid。
+- style 必须为 plain own JSON object；递归允许 null/boolean/string/finite number/array/plain object，拒绝 nonfinite、undefined、bigint、symbol、function、cycle 和 exotic prototype。按 Object.keys/array index DFS，返回 deep fresh copy，prototype-like key 必须保持 own data。
+- annotation/indicator 调用 `parseAnchorRefV1`；ANC failure Result 原样透传，不重映射或丢失 path/details/source。
+
+Manifest category 首错顺序固定为：root record -> items required -> root unknown -> beat -> spaces -> items -> script -> canvas。嵌套统一先 container shape，再按 schema 顺序 required、discriminant、variant unknown、字段值；数组按 index；role/action/space 的已知 unsupported 在 discriminant type 之后、variant 字段之前返回。具体 A-H 对抗顺序由 `TEST_STRATEGY.md` MFT-015 锁定。
+
+Script trigger XOR 的诊断固定为：at/on 均缺失时 `AV1_MFT_FIELD_REQUIRED`，step-root path，details `{field:"trigger",oneOf:["at","on"]}`；at/on 同时存在时 `AV1_MFT_VALUE_INVALID`，step-root path，details `{field:"trigger",constraint:"exactly-one-trigger",receivedType:"object"}`，不携带 actual。
+
+Manifest 新增五类 diagnostic：前三项 `severity:error/source:parser`；后两项 `severity:error/source:capability` 且 roadmap 必填。
+
+| Code | details |
+|---|---|
+| `AV1_MFT_FIELD_REQUIRED` | `{field, oneOf?:["at","on"]}` |
+| `AV1_MFT_FIELD_UNKNOWN` | `{field,allowedFields}` |
+| `AV1_MFT_VALUE_INVALID` | `{field,constraint,receivedType,actual?}`；constraint 仅为 `object/array/non-empty-array/string/non-empty-string/finite-non-negative-number/positive-safe-integer/known-role/known-adapter/known-verb/exactly-one-trigger/finite-number-pair/json-object/json-value/direct-channel` |
+| `AV1_MFT_SPACE_UNSUPPORTED` | `{adapter:"geometry2d",supportedAdapters:["pixel","cartesian2d"]}` |
+| `AV1_MFT_ACTION_UNSUPPORTED` | `{verb,supportedVerbs:["say"]}`；verb 只含 7 个 legacy 值 |
+
+`actual` 使用 Watch 相同 JSON-safe 规范化；NaN/±Infinity 变为字符串，不能安全表达的值省略。
 
 ## 3. 无阻塞、无破坏的原生迭代规则
 

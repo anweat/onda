@@ -250,6 +250,11 @@ interface EncodedArtifactV1 {
 | `AV1_ANC_REF_INVALID` | parser | node/anchor |
 | `AV1_ANC_NODE_UNKNOWN` | manifest | node |
 | `AV1_ANC_ANCHOR_UNKNOWN` | layout | node/anchor/snapshotStep |
+| `AV1_MFT_FIELD_REQUIRED` | parser | field/oneOf? |
+| `AV1_MFT_FIELD_UNKNOWN` | parser | field/allowedFields |
+| `AV1_MFT_VALUE_INVALID` | parser | field/constraint/receivedType/actual? |
+| `AV1_MFT_SPACE_UNSUPPORTED` | capability | adapter/supportedAdapters + roadmap |
+| `AV1_MFT_ACTION_UNSUPPORTED` | capability | verb/supportedVerbs + roadmap |
 | `AV1_CAP_UNSUPPORTED` | capability | capabilityId/format |
 | `AV1_EMIT_ISOLATION_REQUIRED` | capability | sandboxPolicyRequired |
 | `AV1_FORMAT_UNSUPPORTED` | renderer/export | format/capabilityId |

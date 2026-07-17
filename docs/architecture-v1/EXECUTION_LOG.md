@@ -318,3 +318,19 @@ TDD 与门禁：
 - API/architecture/security 与 test/adversarial 两路最终只读复审均 PASS；CodeGraph impact 无 production consumer；`git diff --check` PASS。
 
 范围声明：本切片是 experimental data/parser producer，不冒充 interpreter runtime consumer，也不提升 stable。后续 consumer slice 仍须对 by_value/by_index、point、scope/global、on_write/every_nth 执行当前 trace fixture differential tests。
+
+## 2026-07-17 — ManifestV1 experimental preflight
+
+状态：PASS；MFT-001..016、五类 diagnostic、A-H 首错顺序和 parser/consumer 所有权已冻结，允许进入 RED。
+
+冻结结论：
+
+- parser 返回 fresh strict ManifestV1，不物化 canvas/stage/item.space/style/beat 等 consumer defaults；
+- beat/at 为 finite non-negative number；canvas width/height 为 positive safe integer；range 为有限二元 tuple并保留相等/反向；
+- items 非空；spaces/script/do 可显式为空；parser 只检查 shape/局部 union，不检查 duplicate/reference/existence 或 at>beat；
+- direct bind、结构化 Anchor、Say/args.text-only；identifier/reference 为 non-empty-non-whitespace 且不 trim，text 仍允许任意 string；
+- geometry2d 与 7 个 legacy actions 分别返回 roadmap-bound capability unsupported；unknown module/projection/verb 为 invalid；
+- style 为 plain own JSON-safe DFS/deep copy，拒绝 nonfinite/unsupported/cycle/exotic；
+- role 与 step 在类型层使用 `?:never` XOR；Anchor failure Result 原样透传；trigger missing/both 的 code/details/path 唯一。
+
+首轮两路 preflight 均判定 Request changes，要求关闭 defaults、numeric/empty、semantic owner、unsupported、style 与 parse order 歧义；文档修订后 architecture/API reviewer PASS。test/adversarial reviewer 再发现 identifier grammar 与 trigger XOR mapping 两项歧义，补齐后最终 PASS。`git diff --check` PASS；未修改生产代码、legacy compiler、renderer、fixture 或 stable surface。

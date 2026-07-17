@@ -242,6 +242,33 @@ Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 2
 
 MOD/PRJ 目前是未来 vertical slice 的验收占位，不得用纯类型、空 registry 或全 unsupported 实现宣称通过。
 
+### ManifestV1
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| MFT-001 | 最小 manifest | strict parse 成功、fresh；optional defaults 不物化 |
+| MFT-002 | root/items/unknown | root shape；own items required；emphasis/extensions unknown；required 先于 unknown |
+| MFT-003 | beat | 缺失保留；有限非负 number 原样；负值/nonfinite/非 number invalid |
+| MFT-004 | canvas | width/height required、unknown、positive safe integer；background non-empty string；不补默认 |
+| MFT-005 | spaces/pixel | spaces array；entry required/unknown；pixel 禁 config；顺序与 prototype-like id 保持 |
+| MFT-006 | cartesian2d | config exact；range 二元有限；相等/反向原样；全部嵌套 fresh |
+| MFT-007 | space unsupported/unknown | geometry2d + `AV1-P3-GEOMETRY`；unknown/module/projection invalid；无 fallback |
+| MFT-008 | items/item shape | items non-empty；entry record；id/kind/role required；target/params/assets/extensions unknown |
+| MFT-009 | item strings/bind | id/kind/space/direct bind 均 non-empty-non-whitespace、不 trim；`snapshot.*` invalid、不 strip；不查 existence |
+| MFT-010 | style | plain JSON-safe DFS/deep clone；prototype keys；nonfinite/undefined/function/symbol/bigint/cycle/exotic invalid |
+| MFT-011 | core roles | subject/overlay/companion/comparison；exact one role key；payload non-empty-non-whitespace、不 trim；不查 target existence |
+| MFT-012 | anchor roles | annotation/indicator 只接受 AnchorRefV1；ANC Result 原样透传；string anchor 失败 |
+| MFT-013 | script trigger | absent/[]；at/on XOR exact diagnostic；at finite nonnegative、on non-empty-non-whitespace、不 trim；空 do 允许 |
+| MFT-014 | Say/unsupported action | exact verb/target/args.text；target non-empty-non-whitespace、不 trim，text 任意 string；bubble/duration unknown；7 个 legacy verb roadmap unsupported；unknown verb invalid |
+| MFT-015 | 固定顺序/纯度 | A-H 多错误首错；own/inherited；重复调用确定；所有数组/object/range/style/anchor/action fresh |
+| MFT-016 | API/type surface/default owner | experimental 正向/stable 负向；XOR/legacy excess type guards；无 module/projection export；默认差分留 consumer |
+
+固定 A-H 顺序：A root=`record -> items required -> unknown -> beat -> spaces -> items -> script -> canvas`；B canvas=`record -> width/height required -> unknown -> width -> height -> background`；C space=`record -> id/adapter required -> discriminant type -> unsupported/known -> variant unknown -> id/config/ranges`；D item=`record -> id/kind/role required -> unknown -> id -> kind -> role -> space -> bind -> style`；E role=`container/known discriminant -> unknown/multi-key -> payload -> Anchor parser`；F style=Object.keys/array index DFS；G step=`record -> do required -> trigger cardinality -> variant unknown -> trigger value -> do array`；H action=`record -> verb/target/args required -> verb type/unsupported/known -> variant unknown -> target -> args record/text required/unknown/text value`。多个 unknown 取 Object.keys 第一项，类别顺序不受字段插入位置影响。
+
+Trigger XOR exact mapping：missing both -> `AV1_MFT_FIELD_REQUIRED`、step root path、`{field:"trigger",oneOf:["at","on"]}`；both present -> `AV1_MFT_VALUE_INVALID`、step root path、`{field:"trigger",constraint:"exactly-one-trigger",receivedType:"object"}`，无 actual。
+
+parser 只负责 shape/局部 union。duplicate id、item.space、kind/channel、role/anchor/action target existence、`at > beat` 和默认 canvas/stage/item.space/style/beat 推导由后续 manifest consumer 及 differential tests 拥有；本切片不得以 contracts test 冒充接线。
+
 ### ExportRequest 与 ResolvedExportPlan
 
 | ID | 场景 | 预期 |
