@@ -185,11 +185,20 @@ Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 2
 
 | ID | 场景 | 预期 |
 |---|---|---|
-| ANC-001 | 结构化 node+anchor | compiler 透传到 StageIR |
-| ANC-002 | target 不存在 | manifest diagnostic |
-| ANC-003 | anchor 不存在 | layout `anchor_missing` |
-| ANC-004 | legacy 字符串合法 | adapter 转成结构化引用 |
-| ANC-005 | legacy 字符串歧义 | adapter 失败，不猜测 |
+| ANC-001 | own `{node,anchor}` | 本切片 parser 成功，返回新对象且原值不规范化 |
+| ANC-002 | ManifestV1 ref -> StageIR | 后续 manifest vertical slice 原样透传 |
+| ANC-003 | node 不存在 | 后续 manifest 返回 `AV1_ANC_NODE_UNKNOWN` |
+| ANC-004 | anchor 在相关 snapshot 不存在 | 后续 registry/layout 返回 `AV1_ANC_ANCHOR_UNKNOWN` |
+| ANC-005 | null/数组/primitive 根值 | 本切片返回 `AV1_ANC_VALUE_INVALID`，path 指向 ref 根 |
+| ANC-006 | node/anchor 缺失 | 本切片返回 `AV1_ANC_FIELD_REQUIRED` |
+| ANC-007 | node/anchor 非字符串或空白 | 非字符串返回 `AV1_ANC_VALUE_INVALID`；空/纯空白返回 `AV1_ANC_REF_INVALID`；不 trim/强转 |
+| ANC-008 | unknown/inherited field 与纯度 | unknown own field 失败；继承字段不算存在；输入不变、结果确定、无别名、stable 不导出 |
+| ANC-009 | legacy `node.anchor` | PROG-3 按首个点转为结构化 ref |
+| ANC-010 | legacy `node` | PROG-3 失败；缺少点分隔后 anchor 视为空段，不补 default |
+| ANC-011 | legacy `node.anchor.with.dots` | PROG-3 只按首个点分隔，其余点保留在 anchor |
+| ANC-012 | legacy 空串/空段 | PROG-3 失败、不猜测，并绑定 P6 删除条件 |
+
+本切片只公开 `parseAnchorRefV1(input,{path?})`，只验证严格 own-object shape 和非空字符串。它不接收 declared nodes/registry/snapshot context，不验证存在性，不接受 string shorthand，不拆点、不补默认 anchor、不 trim 或修改标识符，也不接入现有 manifest `parseAnchorRef`。
 
 ### ExportRequest 与 ResolvedExportPlan
 

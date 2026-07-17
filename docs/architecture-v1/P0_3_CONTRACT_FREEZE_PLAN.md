@@ -134,7 +134,7 @@ type SamplingSpecV1 =
 
 D-ANC-001 分工：
 
-1. parser：只验证 node/anchor 是非空字符串；
+1. experimental parser：`parseAnchorRefV1(input,{path?})` 只验证 own `{node,anchor}` 严格 shape 和非空字符串；纯空白失败，但不 trim 合法值；不接受 string shorthand、不拆点或补默认值；
 2. manifest compile：验证 node 是否存在；
 3. registry/layout capability：在具有 component、data、snapshot 上下文时验证具体 anchor；动态 anchor 允许由数据产生，但每个相关 snapshot 必须明确成功或返回 `AV1_ANC_ANCHOR_UNKNOWN`。
 
@@ -240,6 +240,9 @@ interface EncodedArtifactV1 {
 | `AV1_SMP_TARGET_UNKNOWN` | parser | target |
 | `AV1_SMP_TARGET_DUPLICATE` | parser | target/index |
 | `AV1_SMP_UNSUPPORTED_STRATEGY` | capability | strategy |
+| `AV1_ANC_FIELD_REQUIRED` | parser | field |
+| `AV1_ANC_FIELD_UNKNOWN` | parser | field/allowedFields |
+| `AV1_ANC_VALUE_INVALID` | parser | field/constraint/receivedType/actual? |
 | `AV1_ANC_REF_INVALID` | parser | node/anchor |
 | `AV1_ANC_NODE_UNKNOWN` | manifest | node |
 | `AV1_ANC_ANCHOR_UNKNOWN` | layout | node/anchor/snapshotStep |

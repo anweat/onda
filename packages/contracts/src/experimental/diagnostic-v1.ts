@@ -35,6 +35,9 @@ export type DiagnosticCodeV1 =
   | "AV1_SMP_TARGET_UNKNOWN"
   | "AV1_SMP_TARGET_DUPLICATE"
   | "AV1_SMP_UNSUPPORTED_STRATEGY"
+  | "AV1_ANC_FIELD_REQUIRED"
+  | "AV1_ANC_FIELD_UNKNOWN"
+  | "AV1_ANC_VALUE_INVALID"
   | "AV1_ANC_REF_INVALID"
   | "AV1_ANC_NODE_UNKNOWN"
   | "AV1_ANC_ANCHOR_UNKNOWN"
@@ -85,6 +88,14 @@ export interface DiagnosticDetailsByCodeV1 {
   AV1_SMP_TARGET_UNKNOWN: { target: string };
   AV1_SMP_TARGET_DUPLICATE: { target: string; index: number };
   AV1_SMP_UNSUPPORTED_STRATEGY: { strategy: string };
+  AV1_ANC_FIELD_REQUIRED: { field: "node" | "anchor" };
+  AV1_ANC_FIELD_UNKNOWN: { field: string; allowedFields: ["node", "anchor"] };
+  AV1_ANC_VALUE_INVALID: {
+    field: "anchorRef" | "node" | "anchor";
+    constraint: "object" | "non-empty-string";
+    receivedType: string;
+    actual?: JsonValueV1;
+  };
   AV1_ANC_REF_INVALID: { node: string; anchor: string };
   AV1_ANC_NODE_UNKNOWN: { node: string };
   AV1_ANC_ANCHOR_UNKNOWN: { node: string; anchor: string; snapshotStep: number };
@@ -150,6 +161,9 @@ interface DiagnosticSourceByCodeV1 {
   AV1_SMP_TARGET_UNKNOWN: "parser";
   AV1_SMP_TARGET_DUPLICATE: "parser";
   AV1_SMP_UNSUPPORTED_STRATEGY: "capability";
+  AV1_ANC_FIELD_REQUIRED: "parser";
+  AV1_ANC_FIELD_UNKNOWN: "parser";
+  AV1_ANC_VALUE_INVALID: "parser";
   AV1_ANC_REF_INVALID: "parser";
   AV1_ANC_NODE_UNKNOWN: "manifest";
   AV1_ANC_ANCHOR_UNKNOWN: "layout";
