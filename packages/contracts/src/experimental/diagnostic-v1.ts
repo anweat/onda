@@ -31,6 +31,11 @@ export type DiagnosticCodeV1 =
   | "AV1_WATCH_VALUE_INVALID"
   | "AV1_WATCH_CHANNEL_INVALID"
   | "AV1_WATCH_BINDING_REF_UNKNOWN"
+  | "AV1_MFT_FIELD_REQUIRED"
+  | "AV1_MFT_FIELD_UNKNOWN"
+  | "AV1_MFT_VALUE_INVALID"
+  | "AV1_MFT_SPACE_UNSUPPORTED"
+  | "AV1_MFT_ACTION_UNSUPPORTED"
   | "AV1_SMP_N_REQUIRED"
   | "AV1_SMP_N_INVALID"
   | "AV1_SMP_FIELD_REQUIRED"
@@ -87,6 +92,37 @@ export interface DiagnosticDetailsByCodeV1 {
     constraint: "non-empty-non-whitespace-string";
   };
   AV1_WATCH_BINDING_REF_UNKNOWN: { field: "x" | "y"; reference: string };
+  AV1_MFT_FIELD_REQUIRED: { field: string; oneOf?: ["at", "on"] };
+  AV1_MFT_FIELD_UNKNOWN: { field: string; allowedFields: string[] };
+  AV1_MFT_VALUE_INVALID: {
+    field: string;
+    constraint:
+      | "object"
+      | "array"
+      | "non-empty-array"
+      | "string"
+      | "non-empty-string"
+      | "finite-non-negative-number"
+      | "positive-safe-integer"
+      | "known-role"
+      | "known-adapter"
+      | "known-verb"
+      | "exactly-one-trigger"
+      | "finite-number-pair"
+      | "json-object"
+      | "json-value"
+      | "direct-channel";
+    receivedType: string;
+    actual?: JsonValueV1;
+  };
+  AV1_MFT_SPACE_UNSUPPORTED: {
+    adapter: "geometry2d";
+    supportedAdapters: ["pixel", "cartesian2d"];
+  };
+  AV1_MFT_ACTION_UNSUPPORTED: {
+    verb: "appear" | "disappear" | "move" | "morph" | "highlight" | "wait" | "focus";
+    supportedVerbs: ["say"];
+  };
   AV1_SMP_N_REQUIRED: { path: DiagnosticPathV1 };
   AV1_SMP_N_INVALID: { actual: JsonValueV1; min: number; max: number };
   AV1_SMP_FIELD_REQUIRED: { field: string };
@@ -175,6 +211,11 @@ interface DiagnosticSourceByCodeV1 {
   AV1_WATCH_VALUE_INVALID: "parser";
   AV1_WATCH_CHANNEL_INVALID: "parser";
   AV1_WATCH_BINDING_REF_UNKNOWN: "parser";
+  AV1_MFT_FIELD_REQUIRED: "parser";
+  AV1_MFT_FIELD_UNKNOWN: "parser";
+  AV1_MFT_VALUE_INVALID: "parser";
+  AV1_MFT_SPACE_UNSUPPORTED: "capability";
+  AV1_MFT_ACTION_UNSUPPORTED: "capability";
   AV1_SMP_N_REQUIRED: "parser";
   AV1_SMP_N_INVALID: "parser";
   AV1_SMP_FIELD_REQUIRED: "parser";
@@ -222,6 +263,8 @@ export type DiagnosticV1<C extends DiagnosticCodeV1 = DiagnosticCodeV1> = {
 
 type UnsupportedDiagnosticCodeV1 =
   | "AV1_SMP_UNSUPPORTED_STRATEGY"
+  | "AV1_MFT_SPACE_UNSUPPORTED"
+  | "AV1_MFT_ACTION_UNSUPPORTED"
   | "AV1_CAP_UNSUPPORTED"
   | "AV1_EMIT_ISOLATION_REQUIRED"
   | "AV1_FORMAT_UNSUPPORTED"

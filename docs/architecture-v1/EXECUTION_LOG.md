@@ -334,3 +334,25 @@ TDD 与门禁：
 - role 与 step 在类型层使用 `?:never` XOR；Anchor failure Result 原样透传；trigger missing/both 的 code/details/path 唯一。
 
 首轮两路 preflight 均判定 Request changes，要求关闭 defaults、numeric/empty、semantic owner、unsupported、style 与 parse order 歧义；文档修订后 architecture/API reviewer PASS。test/adversarial reviewer 再发现 identifier grammar 与 trigger XOR mapping 两项歧义，补齐后最终 PASS。`git diff --check` PASS；未修改生产代码、legacy compiler、renderer、fixture 或 stable surface。
+
+## 2026-07-17 — ManifestV1 experimental contract
+
+状态：PASS；WatchConfigV1/ManifestV1 deep-schema checkpoint 关闭，下一步回到 PROG-1 自动 preflight。
+
+实现与边界：
+
+- 新增 Manifest/Canvas/Item/Role/Space/Script/Say/ParseContext experimental 类型与纯 `parseManifestV1`；role 和 at/on 用类型 XOR；
+- parser 不物化 consumer defaults，不验证 duplicate/existence/cross-field references；不修改 legacy compiler、renderer 或 stable root；
+- strict own fields 覆盖 root/canvas/space/config/item/role/step/action/args；direct bind、structured Anchor、Say/text-only；ANC failure Result 原样透传；
+- geometry2d 与 7 个 legacy actions 返回 roadmap-bound capability diagnostics；unknown adapter/verb 为 invalid，无 fallback；
+- style 使用显式栈 DFS，plain own JSON-safe deep copy；拒绝 cycle/exotic/nonfinite/undefined/function/symbol/bigint、sparse/extra/accessor，getter 不执行；shared non-cycle 分别 fresh clone；prototype-like key 保持 own data；
+- range 使用 own data descriptor 校验，拒绝 holes/extra/accessor 并保留 equal/reversed；所有 nested arrays/objects/ranges/anchors/actions fresh。
+
+TDD 与门禁：
+
+- RED：MFT-001..016 共 63 cases，62 failed / 1 passed；runtime 缺 parser，contracts build 缺 experimental types/exports；
+- 初始 GREEN 63/63；review 后补 range/style adversarial、config exact、bubble unknown、B-H 首错、nested freshness 与 type guards，最终定向 68/68 PASS；
+- contracts 相邻 6 files / 153 tests PASS；全仓 24/24 files、343/343 tests PASS；9/9 package build PASS；
+- API/architecture/security 与 test/adversarial 两路最终复审均 PASS；`git diff --check` PASS。
+
+范围声明：本切片仅为 experimental shape/parser producer；默认 StageIR、reference/existence validation 与 legacy migration 仍属后续 consumer/adapter，不得用本切片宣称已接线。
