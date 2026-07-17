@@ -1,0 +1,87 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "bubble-sort",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#111827",
+      "height": 540,
+      "width": 960
+    },
+    "clock": {
+      "durationBeats": 3
+    },
+    "nodes": [
+      {
+        "channel": "arr",
+        "component": "trace/Array1D",
+        "id": "array",
+        "layoutRole": "subject",
+        "space": "stage",
+        "style": {}
+      },
+      {
+        "anchorTo": {
+          "anchor": "default",
+          "node": "array"
+        },
+        "channel": "i",
+        "component": "trace/Pointer",
+        "id": "ptr_i",
+        "layoutRole": "indicator",
+        "space": "stage",
+        "style": {
+          "label": "i"
+        }
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {}
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Start with the unsorted array."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Swap adjacent values when the left one is larger."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 3,
+        "trigger": {
+          "beat": 3,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

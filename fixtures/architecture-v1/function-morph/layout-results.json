@@ -1,0 +1,2873 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "function-morph",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "layoutCount": 53,
+    "layouts": [
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 0,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 1,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 2,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 3,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 4,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 5,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 6,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 7,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 8,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 9,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 10,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 11,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 12,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 13,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 14,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 15,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 16,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 17,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 18,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 19,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 20,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 21,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 22,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 23,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 24,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 25,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 26,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 27,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 28,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 29,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 30,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 31,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 32,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 33,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 34,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 35,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 36,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 37,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 38,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 39,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 40,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 41,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 42,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 43,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 44,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 45,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 46,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 47,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 48,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 49,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 50,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 51,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [
+          {
+            "elements": [
+              "curve"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          },
+          {
+            "elements": [
+              "path"
+            ],
+            "severity": "warning",
+            "suggestions": [
+              "减少同屏元素数量",
+              "将该组件拆到单独 beat 或增大画布"
+            ],
+            "type": "too_dense"
+          }
+        ],
+        "frame": 52,
+        "pass": true,
+        "rects": {
+          "coefficients": {
+            "h": 220,
+            "w": 240,
+            "x": 32,
+            "y": 32
+          },
+          "curve": {
+            "h": 504,
+            "w": 414,
+            "x": 296,
+            "y": 32
+          },
+          "guide": {
+            "h": 88,
+            "w": 1116,
+            "x": 32,
+            "y": 560
+          },
+          "path": {
+            "h": 504,
+            "w": 414,
+            "x": 734,
+            "y": 32
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "dual-array-compare",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#111827",
+      "height": 720,
+      "width": 1280
+    },
+    "clock": {
+      "durationBeats": 4
+    },
+    "nodes": [
+      {
+        "channel": "left",
+        "component": "trace/Array1D",
+        "id": "left",
+        "layoutRole": "subject",
+        "space": "stage",
+        "style": {
+          "fill": "#38bdf8"
+        }
+      },
+      {
+        "channel": "right",
+        "component": "trace/Array1D",
+        "id": "right",
+        "layoutRole": "comparison",
+        "space": "stage",
+        "style": {
+          "fill": "#a78bfa"
+        },
+        "target": "left"
+      },
+      {
+        "channel": "scratch",
+        "component": "trace/Array2D",
+        "id": "scratch",
+        "layoutRole": "companion",
+        "space": "stage",
+        "style": {
+          "fill": "#22c55e"
+        },
+        "target": "left"
+      },
+      {
+        "anchorTo": {
+          "anchor": "default",
+          "node": "left"
+        },
+        "channel": "i",
+        "component": "trace/Pointer",
+        "id": "ptr_i",
+        "layoutRole": "indicator",
+        "space": "stage",
+        "style": {
+          "label": "i"
+        }
+      },
+      {
+        "anchorTo": {
+          "anchor": "default",
+          "node": "right"
+        },
+        "channel": "j",
+        "component": "trace/Pointer",
+        "id": "ptr_j",
+        "layoutRole": "annotation",
+        "space": "stage",
+        "style": {
+          "fill": "#fb7185",
+          "label": "j"
+        }
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {}
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Compare two windows while keeping scratch state visible."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Pointers stay anchored to their own comparison targets."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 3,
+        "trigger": {
+          "beat": 3,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

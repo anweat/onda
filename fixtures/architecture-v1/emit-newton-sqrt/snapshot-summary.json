@@ -1,0 +1,179 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "emit-newton-sqrt",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "snapshotCount": 6,
+    "snapshots": [
+      {
+        "cells": {},
+        "events": [],
+        "line": 4,
+        "points": {
+          "path": [
+            {
+              "x": 9,
+              "y": 72
+            }
+          ]
+        },
+        "scalars": {
+          "x": 9
+        },
+        "scope": "main",
+        "step": 0
+      },
+      {
+        "cells": {},
+        "events": [],
+        "line": 4,
+        "points": {
+          "path": [
+            {
+              "x": 9,
+              "y": 72
+            },
+            {
+              "x": 5,
+              "y": 16
+            }
+          ]
+        },
+        "scalars": {
+          "x": 5
+        },
+        "scope": "main",
+        "step": 1
+      },
+      {
+        "cells": {},
+        "events": [],
+        "line": 4,
+        "points": {
+          "path": [
+            {
+              "x": 9,
+              "y": 72
+            },
+            {
+              "x": 5,
+              "y": 16
+            },
+            {
+              "x": 3.4,
+              "y": 2.56
+            }
+          ]
+        },
+        "scalars": {
+          "x": 3.4
+        },
+        "scope": "main",
+        "step": 2
+      },
+      {
+        "cells": {},
+        "events": [],
+        "line": 4,
+        "points": {
+          "path": [
+            {
+              "x": 9,
+              "y": 72
+            },
+            {
+              "x": 5,
+              "y": 16
+            },
+            {
+              "x": 3.4,
+              "y": 2.56
+            },
+            {
+              "x": 3.023529,
+              "y": 0.14173
+            }
+          ]
+        },
+        "scalars": {
+          "x": 3.023529
+        },
+        "scope": "main",
+        "step": 3
+      },
+      {
+        "cells": {},
+        "events": [],
+        "line": 4,
+        "points": {
+          "path": [
+            {
+              "x": 9,
+              "y": 72
+            },
+            {
+              "x": 5,
+              "y": 16
+            },
+            {
+              "x": 3.4,
+              "y": 2.56
+            },
+            {
+              "x": 3.023529,
+              "y": 0.14173
+            },
+            {
+              "x": 3.000092,
+              "y": 0.000549
+            }
+          ]
+        },
+        "scalars": {
+          "x": 3.000092
+        },
+        "scope": "main",
+        "step": 4
+      },
+      {
+        "cells": {},
+        "events": [],
+        "line": 9,
+        "points": {
+          "path": [
+            {
+              "x": 9,
+              "y": 72
+            },
+            {
+              "x": 5,
+              "y": 16
+            },
+            {
+              "x": 3.4,
+              "y": 2.56
+            },
+            {
+              "x": 3.023529,
+              "y": 0.14173
+            },
+            {
+              "x": 3.000092,
+              "y": 0.000549
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ]
+        },
+        "scalars": {
+          "x": 3
+        },
+        "scope": "main",
+        "step": 5
+      }
+    ]
+  }
+}

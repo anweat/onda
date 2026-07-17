@@ -1,0 +1,91 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "gradient-descent",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#111827",
+      "height": 540,
+      "width": 960
+    },
+    "clock": {
+      "durationBeats": 4
+    },
+    "nodes": [
+      {
+        "channel": "path",
+        "component": "plot/Trajectory",
+        "id": "trajectory",
+        "layoutRole": "subject",
+        "space": "plot",
+        "style": {
+          "fill": "#f59e0b",
+          "pointSize": 10,
+          "stroke": "#a78bfa"
+        }
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {}
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      },
+      {
+        "adapter": "cartesian2d",
+        "config": {
+          "xRange": [
+            -0.2,
+            2.6
+          ],
+          "yRange": [
+            0,
+            6.5
+          ]
+        },
+        "id": "plot"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Start away from the minimum."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Each step moves theta toward lower loss."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 4,
+        "trigger": {
+          "beat": 4,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

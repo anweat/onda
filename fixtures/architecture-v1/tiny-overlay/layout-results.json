@@ -1,0 +1,49 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "tiny-overlay",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "layoutCount": 2,
+    "layouts": [
+      {
+        "diagnostics": [],
+        "frame": 0,
+        "pass": true,
+        "rects": {
+          "array": {
+            "h": 31,
+            "w": 100,
+            "x": 0,
+            "y": 0
+          },
+          "guide": {
+            "h": 45,
+            "w": 100,
+            "x": 0,
+            "y": 55
+          }
+        }
+      },
+      {
+        "diagnostics": [],
+        "frame": 1,
+        "pass": true,
+        "rects": {
+          "array": {
+            "h": 31,
+            "w": 100,
+            "x": 0,
+            "y": 0
+          },
+          "guide": {
+            "h": 45,
+            "w": 100,
+            "x": 0,
+            "y": 55
+          }
+        }
+      }
+    ]
+  }
+}

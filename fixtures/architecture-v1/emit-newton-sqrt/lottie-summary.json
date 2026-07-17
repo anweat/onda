@@ -1,0 +1,505 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "emit-newton-sqrt",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "document": {
+      "background": "#111827",
+      "frameRate": 30,
+      "height": 540,
+      "inPoint": 0,
+      "outPoint": 90,
+      "version": "5.12.2",
+      "width": 960
+    },
+    "layers": [
+      {
+        "inPoint": 0,
+        "index": 1,
+        "keyframeTimes": [
+          0,
+          15,
+          30,
+          45,
+          60,
+          75
+        ],
+        "name": "trajectory_head",
+        "order": 0,
+        "outPoint": 90,
+        "type": 4
+      },
+      {
+        "inPoint": 0,
+        "index": 2,
+        "keyframeTimes": [
+          0,
+          15,
+          30,
+          45,
+          60,
+          75
+        ],
+        "name": "guide:rect:0",
+        "order": 1,
+        "outPoint": 90,
+        "type": 4
+      },
+      {
+        "inPoint": 0,
+        "index": 3,
+        "keyframeTimes": [
+          0,
+          15,
+          30,
+          45,
+          60,
+          75
+        ],
+        "name": "guide:text:1",
+        "order": 2,
+        "outPoint": 90,
+        "type": 5
+      },
+      {
+        "inPoint": 0,
+        "index": 4,
+        "keyframeTimes": [
+          15,
+          30,
+          45,
+          60,
+          75
+        ],
+        "name": "traj:line:0",
+        "order": 3,
+        "outPoint": 90,
+        "type": 4
+      },
+      {
+        "inPoint": 0,
+        "index": 5,
+        "keyframeTimes": [
+          30,
+          45,
+          60,
+          75
+        ],
+        "name": "traj:line:1",
+        "order": 4,
+        "outPoint": 90,
+        "type": 4
+      },
+      {
+        "inPoint": 0,
+        "index": 6,
+        "keyframeTimes": [
+          45,
+          60,
+          75
+        ],
+        "name": "traj:line:2",
+        "order": 5,
+        "outPoint": 90,
+        "type": 4
+      },
+      {
+        "inPoint": 0,
+        "index": 7,
+        "keyframeTimes": [
+          60,
+          75
+        ],
+        "name": "traj:line:3",
+        "order": 6,
+        "outPoint": 90,
+        "type": 4
+      },
+      {
+        "inPoint": 0,
+        "index": 8,
+        "keyframeTimes": [
+          75
+        ],
+        "name": "traj:line:4",
+        "order": 7,
+        "outPoint": 90,
+        "type": 4
+      }
+    ],
+    "render": {
+      "durationMs": 3000,
+      "frameCount": 6
+    },
+    "tracks": {
+      "cellPositions": [
+        {
+          "id": "trajectory_head",
+          "samples": [
+            {
+              "frame": 0,
+              "x": 616.5,
+              "y": 45.65
+            },
+            {
+              "frame": 1,
+              "x": 434.5,
+              "y": 300.45
+            },
+            {
+              "frame": 2,
+              "x": 361.7,
+              "y": 361.602
+            },
+            {
+              "frame": 3,
+              "x": 344.570588,
+              "y": 372.605128
+            },
+            {
+              "frame": 4,
+              "x": 343.504166,
+              "y": 373.247501
+            },
+            {
+              "frame": 5,
+              "x": 343.5,
+              "y": 373.25
+            }
+          ]
+        }
+      ],
+      "line": [
+        {
+          "id": "traj:line:0",
+          "samples": [
+            {
+              "frame": 1,
+              "stroke": "#a78bfa",
+              "x1": 616.5,
+              "x2": 434.5,
+              "y1": 45.65,
+              "y2": 300.45
+            },
+            {
+              "frame": 2,
+              "stroke": "#a78bfa",
+              "x1": 616.5,
+              "x2": 434.5,
+              "y1": 45.65,
+              "y2": 300.45
+            },
+            {
+              "frame": 3,
+              "stroke": "#a78bfa",
+              "x1": 616.5,
+              "x2": 434.5,
+              "y1": 45.65,
+              "y2": 300.45
+            },
+            {
+              "frame": 4,
+              "stroke": "#a78bfa",
+              "x1": 616.5,
+              "x2": 434.5,
+              "y1": 45.65,
+              "y2": 300.45
+            },
+            {
+              "frame": 5,
+              "stroke": "#a78bfa",
+              "x1": 616.5,
+              "x2": 434.5,
+              "y1": 45.65,
+              "y2": 300.45
+            }
+          ]
+        },
+        {
+          "id": "traj:line:1",
+          "samples": [
+            {
+              "frame": 2,
+              "stroke": "#a78bfa",
+              "x1": 434.5,
+              "x2": 361.7,
+              "y1": 300.45,
+              "y2": 361.602
+            },
+            {
+              "frame": 3,
+              "stroke": "#a78bfa",
+              "x1": 434.5,
+              "x2": 361.7,
+              "y1": 300.45,
+              "y2": 361.602
+            },
+            {
+              "frame": 4,
+              "stroke": "#a78bfa",
+              "x1": 434.5,
+              "x2": 361.7,
+              "y1": 300.45,
+              "y2": 361.602
+            },
+            {
+              "frame": 5,
+              "stroke": "#a78bfa",
+              "x1": 434.5,
+              "x2": 361.7,
+              "y1": 300.45,
+              "y2": 361.602
+            }
+          ]
+        },
+        {
+          "id": "traj:line:2",
+          "samples": [
+            {
+              "frame": 3,
+              "stroke": "#a78bfa",
+              "x1": 361.7,
+              "x2": 344.570588,
+              "y1": 361.602,
+              "y2": 372.605128
+            },
+            {
+              "frame": 4,
+              "stroke": "#a78bfa",
+              "x1": 361.7,
+              "x2": 344.570588,
+              "y1": 361.602,
+              "y2": 372.605128
+            },
+            {
+              "frame": 5,
+              "stroke": "#a78bfa",
+              "x1": 361.7,
+              "x2": 344.570588,
+              "y1": 361.602,
+              "y2": 372.605128
+            }
+          ]
+        },
+        {
+          "id": "traj:line:3",
+          "samples": [
+            {
+              "frame": 4,
+              "stroke": "#a78bfa",
+              "x1": 344.570588,
+              "x2": 343.504166,
+              "y1": 372.605128,
+              "y2": 373.247501
+            },
+            {
+              "frame": 5,
+              "stroke": "#a78bfa",
+              "x1": 344.570588,
+              "x2": 343.504166,
+              "y1": 372.605128,
+              "y2": 373.247501
+            }
+          ]
+        },
+        {
+          "id": "traj:line:4",
+          "samples": [
+            {
+              "frame": 5,
+              "stroke": "#a78bfa",
+              "x1": 343.504166,
+              "x2": 343.5,
+              "y1": 373.247501,
+              "y2": 373.25
+            }
+          ]
+        }
+      ],
+      "path": [],
+      "rect": [
+        {
+          "id": "guide:rect:0",
+          "samples": [
+            {
+              "fill": "#0f172a",
+              "frame": 0,
+              "h": 88,
+              "stroke": "#38bdf8",
+              "w": 896,
+              "x": 32,
+              "y": 420
+            },
+            {
+              "fill": "#0f172a",
+              "frame": 1,
+              "h": 88,
+              "stroke": "#38bdf8",
+              "w": 896,
+              "x": 32,
+              "y": 420
+            },
+            {
+              "fill": "#0f172a",
+              "frame": 2,
+              "h": 88,
+              "stroke": "#38bdf8",
+              "w": 896,
+              "x": 32,
+              "y": 420
+            },
+            {
+              "fill": "#0f172a",
+              "frame": 3,
+              "h": 88,
+              "stroke": "#38bdf8",
+              "w": 896,
+              "x": 32,
+              "y": 420
+            },
+            {
+              "fill": "#0f172a",
+              "frame": 4,
+              "h": 88,
+              "stroke": "#38bdf8",
+              "w": 896,
+              "x": 32,
+              "y": 420
+            },
+            {
+              "fill": "#0f172a",
+              "frame": 5,
+              "h": 88,
+              "stroke": "#38bdf8",
+              "w": 896,
+              "x": 32,
+              "y": 420
+            }
+          ]
+        },
+        {
+          "id": "trajectory_head",
+          "samples": [
+            {
+              "fill": "#f59e0b",
+              "frame": 0,
+              "h": 10,
+              "w": 10,
+              "x": 611.5,
+              "y": 40.65
+            },
+            {
+              "fill": "#f59e0b",
+              "frame": 1,
+              "h": 10,
+              "w": 10,
+              "x": 429.5,
+              "y": 295.45
+            },
+            {
+              "fill": "#f59e0b",
+              "frame": 2,
+              "h": 10,
+              "w": 10,
+              "x": 356.7,
+              "y": 356.602
+            },
+            {
+              "fill": "#f59e0b",
+              "frame": 3,
+              "h": 10,
+              "w": 10,
+              "x": 339.570588,
+              "y": 367.605128
+            },
+            {
+              "fill": "#f59e0b",
+              "frame": 4,
+              "h": 10,
+              "w": 10,
+              "x": 338.504166,
+              "y": 368.247501
+            },
+            {
+              "fill": "#f59e0b",
+              "frame": 5,
+              "h": 10,
+              "w": 10,
+              "x": 338.5,
+              "y": 368.25
+            }
+          ]
+        }
+      ],
+      "text": [
+        {
+          "id": "guide:text:1",
+          "samples": [
+            {
+              "align": "left",
+              "baseline": "top",
+              "fill": "#f8fafc",
+              "frame": 0,
+              "size": 18,
+              "text": "Newton's method: start at x = N on f(x)=x²−N.",
+              "x": 50,
+              "y": 451
+            },
+            {
+              "align": "left",
+              "baseline": "top",
+              "fill": "#f8fafc",
+              "frame": 1,
+              "size": 18,
+              "text": "Newton's method: start at x = N on f(x)=x²−N.",
+              "x": 50,
+              "y": 451
+            },
+            {
+              "align": "left",
+              "baseline": "top",
+              "fill": "#f8fafc",
+              "frame": 2,
+              "size": 18,
+              "text": "Newton's method: start at x = N on f(x)=x²−N.",
+              "x": 50,
+              "y": 451
+            },
+            {
+              "align": "left",
+              "baseline": "top",
+              "fill": "#f8fafc",
+              "frame": 3,
+              "size": 18,
+              "text": "Newton's method: start at x = N on f(x)=x²−N.",
+              "x": 50,
+              "y": 451
+            },
+            {
+              "align": "left",
+              "baseline": "top",
+              "fill": "#f8fafc",
+              "frame": 4,
+              "size": 18,
+              "text": "Newton's method: start at x = N on f(x)=x²−N.",
+              "x": 50,
+              "y": 451
+            },
+            {
+              "align": "left",
+              "baseline": "top",
+              "fill": "#f8fafc",
+              "frame": 5,
+              "size": 18,
+              "text": "Each step lands closer to f(x)=0, i.e. x = √N.",
+              "x": 50,
+              "y": 451
+            }
+          ]
+        }
+      ]
+    },
+    "unsupportedPaths": []
+  }
+}

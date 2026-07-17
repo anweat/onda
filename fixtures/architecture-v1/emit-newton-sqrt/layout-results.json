@@ -1,0 +1,125 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "emit-newton-sqrt",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "layoutCount": 6,
+    "layouts": [
+      {
+        "diagnostics": [],
+        "frame": 0,
+        "pass": true,
+        "rects": {
+          "guide": {
+            "h": 88,
+            "w": 896,
+            "x": 32,
+            "y": 420
+          },
+          "traj": {
+            "h": 364,
+            "w": 364,
+            "x": 298,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [],
+        "frame": 1,
+        "pass": true,
+        "rects": {
+          "guide": {
+            "h": 88,
+            "w": 896,
+            "x": 32,
+            "y": 420
+          },
+          "traj": {
+            "h": 364,
+            "w": 364,
+            "x": 298,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [],
+        "frame": 2,
+        "pass": true,
+        "rects": {
+          "guide": {
+            "h": 88,
+            "w": 896,
+            "x": 32,
+            "y": 420
+          },
+          "traj": {
+            "h": 364,
+            "w": 364,
+            "x": 298,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [],
+        "frame": 3,
+        "pass": true,
+        "rects": {
+          "guide": {
+            "h": 88,
+            "w": 896,
+            "x": 32,
+            "y": 420
+          },
+          "traj": {
+            "h": 364,
+            "w": 364,
+            "x": 298,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [],
+        "frame": 4,
+        "pass": true,
+        "rects": {
+          "guide": {
+            "h": 88,
+            "w": 896,
+            "x": 32,
+            "y": 420
+          },
+          "traj": {
+            "h": 364,
+            "w": 364,
+            "x": 298,
+            "y": 32
+          }
+        }
+      },
+      {
+        "diagnostics": [],
+        "frame": 5,
+        "pass": true,
+        "rects": {
+          "guide": {
+            "h": 88,
+            "w": 896,
+            "x": 32,
+            "y": 420
+          },
+          "traj": {
+            "h": 364,
+            "w": 364,
+            "x": 298,
+            "y": 32
+          }
+        }
+      }
+    ]
+  }
+}

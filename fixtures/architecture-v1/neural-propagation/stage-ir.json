@@ -1,0 +1,102 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "neural-propagation",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#0f172a",
+      "height": 680,
+      "width": 1180
+    },
+    "clock": {
+      "durationBeats": 5
+    },
+    "nodes": [
+      {
+        "channel": "activations",
+        "component": "trace/Array1D",
+        "id": "activations",
+        "layoutRole": "subject",
+        "space": "stage",
+        "style": {
+          "fill": "#38bdf8"
+        }
+      },
+      {
+        "channel": "weights",
+        "component": "trace/Array2D",
+        "id": "weights",
+        "layoutRole": "companion",
+        "space": "stage",
+        "style": {
+          "columns": 3,
+          "fill": "#34d399"
+        },
+        "target": "activations"
+      },
+      {
+        "anchorTo": {
+          "anchor": "default",
+          "node": "activations"
+        },
+        "channel": "layer",
+        "component": "trace/Pointer",
+        "id": "layer",
+        "layoutRole": "indicator",
+        "space": "stage",
+        "style": {
+          "fill": "#f59e0b",
+          "label": "layer"
+        }
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {}
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Activation moves through a small network while weights update."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "The pointer stays anchored to the active layer."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 3,
+        "trigger": {
+          "beat": 3,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

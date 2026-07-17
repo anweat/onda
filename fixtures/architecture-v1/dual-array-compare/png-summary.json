@@ -1,0 +1,30 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "dual-array-compare",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "files": {
+      "first": {
+        "bytes": 14074,
+        "sha256": "f87e1475fb4440be0164278b2794b88a08cecc4504d5f6581d08d07c6ba6ab9d"
+      },
+      "last": {
+        "bytes": 13518,
+        "sha256": "3711dc1d60c1e6edf3980f698d13fa075f7fb01ce1dfec56fe35b93a8acafb26"
+      },
+      "middle": {
+        "bytes": 13985,
+        "sha256": "747639a6a262fb00b0d2abd326bb507f3efd7cba1189fd8f5d025c871bce038a"
+      }
+    },
+    "frameCount": 31,
+    "height": 720,
+    "indices": {
+      "first": 0,
+      "last": 30,
+      "middle": 15
+    },
+    "width": 1280
+  }
+}

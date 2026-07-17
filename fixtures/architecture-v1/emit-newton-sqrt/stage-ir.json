@@ -1,0 +1,91 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "emit-newton-sqrt",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#111827",
+      "height": 540,
+      "width": 960
+    },
+    "clock": {
+      "durationBeats": 4
+    },
+    "nodes": [
+      {
+        "channel": "path",
+        "component": "plot/Trajectory",
+        "id": "traj",
+        "layoutRole": "subject",
+        "space": "plot",
+        "style": {
+          "fill": "#f59e0b",
+          "pointSize": 10,
+          "stroke": "#a78bfa"
+        }
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {}
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      },
+      {
+        "adapter": "cartesian2d",
+        "config": {
+          "xRange": [
+            2,
+            10
+          ],
+          "yRange": [
+            -5,
+            75
+          ]
+        },
+        "id": "plot"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Newton's method: start at x = N on f(x)=x²−N."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Each step lands closer to f(x)=0, i.e. x = √N."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 4,
+        "trigger": {
+          "beat": 4,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

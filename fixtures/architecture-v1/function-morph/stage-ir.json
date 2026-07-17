@@ -1,0 +1,114 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "function-morph",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#111827",
+      "height": 680,
+      "width": 1180
+    },
+    "clock": {
+      "durationBeats": 6
+    },
+    "nodes": [
+      {
+        "channel": "curve",
+        "component": "plot/Curve",
+        "id": "curve",
+        "layoutRole": "subject",
+        "space": "plot",
+        "style": {
+          "axis": "#334155",
+          "stroke": "#38bdf8"
+        }
+      },
+      {
+        "channel": "path",
+        "component": "plot/Trajectory",
+        "id": "path",
+        "layoutRole": "comparison",
+        "space": "plot",
+        "style": {
+          "cellId": "probe_head",
+          "fill": "#facc15",
+          "stroke": "#f97316"
+        },
+        "target": "curve"
+      },
+      {
+        "channel": "coefficients",
+        "component": "trace/Array1D",
+        "id": "coefficients",
+        "layoutRole": "companion",
+        "space": "stage",
+        "style": {
+          "fill": "#22c55e"
+        },
+        "target": "curve"
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {}
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      },
+      {
+        "adapter": "cartesian2d",
+        "config": {
+          "xRange": [
+            -3.2,
+            3.2
+          ],
+          "yRange": [
+            -4,
+            7
+          ]
+        },
+        "id": "plot"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "The sampled function bends as coefficients change."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "A probe trajectory follows the newest function samples."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 4,
+        "trigger": {
+          "beat": 4,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

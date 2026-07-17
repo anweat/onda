@@ -1,0 +1,115 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "heatmap-diffusion",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#111827",
+      "height": 680,
+      "width": 1180
+    },
+    "clock": {
+      "durationBeats": 5
+    },
+    "nodes": [
+      {
+        "channel": "heat",
+        "component": "trace/Array2D",
+        "id": "heatmap",
+        "layoutRole": "subject",
+        "space": "stage",
+        "style": {
+          "columns": 3,
+          "fill": "#f97316"
+        }
+      },
+      {
+        "channel": "previous",
+        "component": "trace/Array2D",
+        "id": "previous",
+        "layoutRole": "comparison",
+        "space": "stage",
+        "style": {
+          "columns": 3,
+          "fill": "#38bdf8"
+        },
+        "target": "heatmap"
+      },
+      {
+        "channel": "delta",
+        "component": "trace/Array2D",
+        "id": "delta",
+        "layoutRole": "companion",
+        "space": "stage",
+        "style": {
+          "columns": 3,
+          "fill": "#22c55e"
+        },
+        "target": "heatmap"
+      },
+      {
+        "anchorTo": {
+          "anchor": "default",
+          "node": "heatmap"
+        },
+        "channel": "active",
+        "component": "trace/Pointer",
+        "id": "active",
+        "layoutRole": "annotation",
+        "space": "stage",
+        "style": {
+          "fill": "#facc15",
+          "label": "cell"
+        }
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {}
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "A heatmap cell diffuses toward its neighbors."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Previous and delta matrices stay attached to the active field."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 3,
+        "trigger": {
+          "beat": 3,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

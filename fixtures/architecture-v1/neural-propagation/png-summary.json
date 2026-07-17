@@ -1,0 +1,30 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "neural-propagation",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "files": {
+      "first": {
+        "bytes": 13342,
+        "sha256": "82d7e3adec701ad20b29a962affb2231be8ffb532ee5f68986cfe78eac7a9172"
+      },
+      "last": {
+        "bytes": 12445,
+        "sha256": "7f04c0df6c3bec3a7be5e72e3b27af804b457c29c54e56619152a58cadebd831"
+      },
+      "middle": {
+        "bytes": 13893,
+        "sha256": "d2f669693ad6fec8b27b275e68d07fd6b6c8149444b138228b38651854aea615"
+      }
+    },
+    "frameCount": 41,
+    "height": 680,
+    "indices": {
+      "first": 0,
+      "last": 40,
+      "middle": 20
+    },
+    "width": 1180
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "tiny-overlay",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "canvas": {
+      "background": "#111827",
+      "height": 100,
+      "width": 100
+    },
+    "clock": {
+      "durationBeats": 2
+    },
+    "nodes": [
+      {
+        "channel": "arr",
+        "component": "trace/Array1D",
+        "id": "array",
+        "layoutRole": "subject",
+        "space": "stage",
+        "style": {
+          "fill": "#38bdf8",
+          "gap": 2,
+          "padding": 4
+        }
+      },
+      {
+        "component": "narrator",
+        "id": "guide",
+        "layoutRole": "overlay",
+        "space": "stage",
+        "style": {
+          "padding": 4
+        }
+      }
+    ],
+    "spaces": [
+      {
+        "adapter": "pixel",
+        "id": "stage"
+      }
+    ],
+    "timeline": [
+      {
+        "actions": [
+          {
+            "args": {
+              "text": "Tiny canvas keeps content and overlay in bounds."
+            },
+            "target": "guide",
+            "verb": "say"
+          }
+        ],
+        "beatStart": 0,
+        "trigger": {
+          "beat": 0,
+          "kind": "at"
+        }
+      }
+    ]
+  }
+}

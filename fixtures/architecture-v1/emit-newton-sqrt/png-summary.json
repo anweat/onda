@@ -1,0 +1,30 @@
+{
+  "schema": "onda-architecture-v1-characterization/1",
+  "scenario": "emit-newton-sqrt",
+  "reviewStatus": "reviewed",
+  "floatPrecision": 0.000001,
+  "data": {
+    "files": {
+      "first": {
+        "bytes": 7719,
+        "sha256": "e0e48de0650d33671cf7ccad5ed360c7ec77f6c5edf27482e1005c5ffb6437f6"
+      },
+      "last": {
+        "bytes": 10073,
+        "sha256": "d22e88031f1cd06b08281ca6b6b44814ef4124e3d1dc29c7ea6e55340e6790e0"
+      },
+      "middle": {
+        "bytes": 10129,
+        "sha256": "78b72354fa15fc87cf74ec3d26a4c832f945db58c1dfde0bcfd9ac7941875ad5"
+      }
+    },
+    "frameCount": 11,
+    "height": 540,
+    "indices": {
+      "first": 0,
+      "last": 10,
+      "middle": 5
+    },
+    "width": 960
+  }
+}
