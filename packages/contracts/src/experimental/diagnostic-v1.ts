@@ -23,6 +23,9 @@ export type DiagnosticCodeV1 =
   | "AV1_ART_VERSION_UNKNOWN"
   | "AV1_ART_SOURCE_MISSING"
   | "AV1_ART_SOURCE_CONFLICT"
+  | "AV1_ART_FIELD_REQUIRED"
+  | "AV1_ART_FIELD_UNKNOWN"
+  | "AV1_ART_VALUE_INVALID"
   | "AV1_SMP_N_REQUIRED"
   | "AV1_SMP_N_INVALID"
   | "AV1_SMP_TARGET_UNKNOWN"
@@ -39,6 +42,10 @@ export type DiagnosticCodeV1 =
   | "AV1_EXPORT_MAX_FRAMES_EXCEEDED"
   | "AV1_EXPORT_MAX_DURATION_EXCEEDED"
   | "AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED"
+  | "AV1_EXPORT_FIELD_REQUIRED"
+  | "AV1_EXPORT_VALUE_INVALID"
+  | "AV1_EXPORT_POLICY_UNKNOWN"
+  | "AV1_EXPORT_POLICY_UNSUPPORTED"
   | "AV1_LEGACY_INPUT_CONFLICT"
   | "AV1_LEGACY_INPUT_MISSING"
   | "AV1_LEGACY_OPS_TRANSITIONAL";
@@ -48,6 +55,13 @@ export interface DiagnosticDetailsByCodeV1 {
   AV1_ART_VERSION_UNKNOWN: { expected: string; actual: JsonValueV1 };
   AV1_ART_SOURCE_MISSING: { requiredFields: string[] };
   AV1_ART_SOURCE_CONFLICT: { fields: string[] };
+  AV1_ART_FIELD_REQUIRED: { field: string };
+  AV1_ART_FIELD_UNKNOWN: { field: string; allowedFields: string[] };
+  AV1_ART_VALUE_INVALID: {
+    constraint: "object" | "non-empty-string";
+    receivedType: string;
+    actual?: JsonValueV1;
+  };
   AV1_SMP_N_REQUIRED: { path: DiagnosticPathV1 };
   AV1_SMP_N_INVALID: { actual: JsonValueV1; min: number; max: number };
   AV1_SMP_TARGET_UNKNOWN: { target: string };
@@ -72,6 +86,30 @@ export interface DiagnosticDetailsByCodeV1 {
   AV1_EXPORT_MAX_FRAMES_EXCEEDED: { actual: number; max: number };
   AV1_EXPORT_MAX_DURATION_EXCEEDED: { actual: number; max: number };
   AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED: { actualBytes: number; maxBytes: number };
+  AV1_EXPORT_FIELD_REQUIRED: { field: string };
+  AV1_EXPORT_VALUE_INVALID: {
+    constraint:
+      | "object"
+      | "non-empty-string"
+      | "finite-number"
+      | "safe-integer"
+      | "positive-safe-integer"
+      | "non-negative-safe-integer"
+      | "non-empty-array"
+      | "non-empty-unique-array"
+      | "known-literal"
+      | "codec-quality-match";
+    receivedType: string;
+    actual?: JsonValueV1;
+  };
+  AV1_EXPORT_POLICY_UNKNOWN: {
+    actual: string;
+    knownPolicies: ["balanced-v1", "fast-preview-v1", "quality-v1"];
+  };
+  AV1_EXPORT_POLICY_UNSUPPORTED: {
+    policy: string;
+    supportedPolicies: ["balanced-v1"];
+  };
   AV1_LEGACY_INPUT_CONFLICT: { files: string[] };
   AV1_LEGACY_INPUT_MISSING: { files: string[] };
   AV1_LEGACY_OPS_TRANSITIONAL: { sourceFile: string; removalPhase: string };
@@ -82,6 +120,9 @@ interface DiagnosticSourceByCodeV1 {
   AV1_ART_VERSION_UNKNOWN: "parser";
   AV1_ART_SOURCE_MISSING: "parser";
   AV1_ART_SOURCE_CONFLICT: "parser";
+  AV1_ART_FIELD_REQUIRED: "parser";
+  AV1_ART_FIELD_UNKNOWN: "parser";
+  AV1_ART_VALUE_INVALID: "parser";
   AV1_SMP_N_REQUIRED: "parser";
   AV1_SMP_N_INVALID: "parser";
   AV1_SMP_TARGET_UNKNOWN: "parser";
@@ -98,6 +139,10 @@ interface DiagnosticSourceByCodeV1 {
   AV1_EXPORT_MAX_FRAMES_EXCEEDED: "export";
   AV1_EXPORT_MAX_DURATION_EXCEEDED: "export";
   AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED: "export";
+  AV1_EXPORT_FIELD_REQUIRED: "export";
+  AV1_EXPORT_VALUE_INVALID: "export";
+  AV1_EXPORT_POLICY_UNKNOWN: "export";
+  AV1_EXPORT_POLICY_UNSUPPORTED: "export";
   AV1_LEGACY_INPUT_CONFLICT: "parser";
   AV1_LEGACY_INPUT_MISSING: "parser";
   AV1_LEGACY_OPS_TRANSITIONAL: "parser";
@@ -120,7 +165,8 @@ type UnsupportedDiagnosticCodeV1 =
   | "AV1_SMP_UNSUPPORTED_STRATEGY"
   | "AV1_CAP_UNSUPPORTED"
   | "AV1_EMIT_ISOLATION_REQUIRED"
-  | "AV1_FORMAT_UNSUPPORTED";
+  | "AV1_FORMAT_UNSUPPORTED"
+  | "AV1_EXPORT_POLICY_UNSUPPORTED";
 
 export type WarningDiagnosticV1<C extends DiagnosticCodeV1 = DiagnosticCodeV1> = DiagnosticV1<C> & {
   severity: "warning";

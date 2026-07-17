@@ -33,7 +33,7 @@ CF-1 只有在以下条件同时成立时通过：
 | D-SEC-002 | Accepted | emit supported 的退出条件为独立低权限进程、版本化 sandbox policy、ambient authority 清理、资源/FS/network/process/IPC 控制和跨平台滥用证据。 | C-001 / STRIDE | SEC-EMIT-010..019 |
 | D-SEC-003 | Accepted | 现有 `--allow-emit` 仅为 unsafe/local-only transitional；不计入部署能力，不可由 V1 executor 调用。 | 当前行为兼容 | SEC-EMIT-004；P6 close |
 | D-ART-001 | Accepted | `ProgramArtifactV1.version` 精确为 `"1"`，严格 trace/emit source union，export 必填，边界 parser 返回 Result。 | Target `5.1 | ART-001..008 |
-| D-ART-002 | Accepted | 拒绝未知顶层/source/export 字段；Manifest style extension 继续作为显式扩展字典。 | 边界严格性/兼容 | ART-009..012 |
+| D-ART-002 | Accepted | 拒绝未知顶层/source/export 字段；Manifest style extension 继续作为显式扩展字典。该决定不等于 `ManifestV1`/`WatchConfigV1` 深层 schema 已冻结。 | 边界严格性/兼容 | ART-009..012 |
 | D-OWN-001 | Accepted | 唯一纯内存 executor 归 `@onda/orchestrator`，目标模块 `packages/orchestrator/src/execute.ts`；禁止 fs、provider、CLI 依赖。 | I-001 | OWN-001..004 |
 | D-LEG-001 | Accepted | legacy directory 文件矩阵、program.json 优先级、冲突、缺失、debug mirror 与 P6 删除条件按 `4 冻结。 | I-002 | LEG-001..012 |
 | D-LEG-002 | Accepted | 无 version 的现有 `program.json` 由 legacy adapter 识别并迁移；unknown version 仍 hard fail。 | 现有 generate 兼容 | LEG-013..016 |
@@ -54,7 +54,7 @@ CF-1 只有在以下条件同时成立时通过：
 | D-CAP-002 | Accepted | unsupported:error/report 对能力缺失的发布语义按 `9。 | C-003 | CAP-007..012 |
 | D-CAP-003 | Accepted | 能力检查后 runtime format failure 也进入逐格式状态机；禁止“complete + mp4Error”。 | I-010 | CAP-013..020 |
 | D-EXP-001 | Accepted | resolver 纯上下文与 timing 换算按 `10.1；balanced-v1 精确候选按 `10.2。 | timing drift | EXP-001..008 |
-| D-EXP-002 | Accepted | stable 只公开 `balanced-v1`；fast-preview/quality 返回 unsupported，直至后续路线建立基线。 | 无行为证据 | EXP-009..012 |
+| D-EXP-002 | Accepted | 当前只支持 `balanced-v1`；fast-preview/quality 返回 `AV1_EXPORT_POLICY_UNSUPPORTED`，直至后续路线建立基线。 | 无行为证据 | EXP-009..012 |
 | D-EXP-003 | Accepted | balanced-v1 先保持当前 mpeg4；h264 作为单独可观察行为变更。 | 当前 fixture/CLI | EXP-013..016 |
 | D-EXP-004 | Accepted | limits、逐格式发布与同盘 staging/恢复协议按 `10.3。 | stale frame/Windows | EXP-017..026 |
 | D-CLK-001 | Deferred | 为保持当前输出暂时保留 dual-clock，作为 behavior debt Deferred 到 AV1-P4-UNIFIED-CLOCK。 | 用户，2026-07-15；behavior debt；兼容影响：Lottie/MP4 暂时维持不同时钟 | roadmap=`AV1-P4-UNIFIED-CLOCK`；关闭测试 EXP-035..042 |
@@ -79,6 +79,7 @@ interface ProgramArtifactV1 {
 - V1 parser 可以把合法 EmitSourceV1 解析成数据；D-SEC-001 要求 executor 在 capability 阶段失败，且失败发生在执行脚本和写最终产物之前；
 - repository-owned emit fixture 继续走 legacy characterization 只为冻结当前行为，不代表 V1 部署支持；
 - parser/resolver 处理可预期输入错误时返回 ResultV1，不抛裸异常。
+- `ManifestV1`/`WatchConfigV1` 不得 alias 当前 legacy `Manifest`/`WatchConfig`；其深层字段表必须在 Sampling/Anchor experimental contract 后另行冻结。该门禁关闭前，PROG-1 不得实现 parser。
 
 ### 3.2 唯一 executor
 
@@ -226,6 +227,9 @@ interface EncodedArtifactV1 {
 | `AV1_ART_VERSION_UNKNOWN` | parser | expected/actual |
 | `AV1_ART_SOURCE_MISSING` | parser | requiredFields |
 | `AV1_ART_SOURCE_CONFLICT` | parser | fields |
+| `AV1_ART_FIELD_REQUIRED` | parser | field |
+| `AV1_ART_FIELD_UNKNOWN` | parser | field/allowedFields |
+| `AV1_ART_VALUE_INVALID` | parser | constraint/receivedType/actual? |
 | `AV1_SMP_N_REQUIRED` | parser | path |
 | `AV1_SMP_N_INVALID` | parser | actual/min/max |
 | `AV1_SMP_TARGET_UNKNOWN` | parser | target |
@@ -242,6 +246,10 @@ interface EncodedArtifactV1 {
 | `AV1_EXPORT_MAX_FRAMES_EXCEEDED` | export | actual/max |
 | `AV1_EXPORT_MAX_DURATION_EXCEEDED` | export | actual/max |
 | `AV1_EXPORT_MAX_OUTPUT_BYTES_EXCEEDED` | export | actualBytes/maxBytes |
+| `AV1_EXPORT_FIELD_REQUIRED` | export | field |
+| `AV1_EXPORT_VALUE_INVALID` | export | constraint/receivedType/actual? |
+| `AV1_EXPORT_POLICY_UNKNOWN` | export | actual/knownPolicies |
+| `AV1_EXPORT_POLICY_UNSUPPORTED` | export | policy/supportedPolicies |
 | `AV1_LEGACY_INPUT_CONFLICT` | parser | files |
 | `AV1_LEGACY_INPUT_MISSING` | parser | files |
 | `AV1_LEGACY_OPS_TRANSITIONAL` | parser | sourceFile/removalPhase |
@@ -328,9 +336,10 @@ resolver 不接收文件路径、registry、renderer 实例、layout result 或�
 
 ### 10.2 Policy/codec
 
-- D-EXP-002 若接受，stable policy union 只有 `balanced-v1`；其他 policy 返回 `AV1_CAP_UNSUPPORTED` 并绑定后续基线任务；
+- D-EXP-002 若接受，当前 supported policy union 只有 `balanced-v1`；已识别但未实现的 fast-preview/quality 返回 `AV1_EXPORT_POLICY_UNSUPPORTED` 并绑定后续基线任务，未识别字符串返回 `AV1_EXPORT_POLICY_UNKNOWN` 与三项 `knownPolicies`；policy rejection 不伪造 backend capabilityId 或 format；
 - D-EXP-003 若接受，MP4 config 使用 codec discriminated union：`{codec:"mpeg4",pixelFormat:"yuv420p",quality:{mode:"encoder-default"}}` 或 `{codec:"h264",pixelFormat:"yuv420p",quality:{mode:"crf",crf:23}}`；balanced-v1 推荐前者，h264 另开行为变更与部署 golden；
-- fast-preview-v1/quality-v1 的关闭路线为 AV1-P4-EXPORT-POLICIES，unsupported code 为 `AV1_CAP_UNSUPPORTED`，关闭测试为 EXP-027..034。
+- fast-preview-v1/quality-v1 的关闭路线为 AV1-P4-EXPORT-POLICIES，unsupported code 为 `AV1_EXPORT_POLICY_UNSUPPORTED`，关闭测试为 EXP-027..034。
+- default formats override 与 explicit formats 都必须是非空、无重复数组，并保持请求中的首次出现顺序；不得排序、去重或为空数组补默认值（EXP-043/044）。
 
 D-EXP-001..004 的行为保持候选：
 
@@ -427,6 +436,10 @@ CF-1 decision integrator（docs only，最多 4 个明确文档）
   -> CF-3 diagnostic/capability experimental skeleton
        （depends CF-2；同一 contracts owner；3-5 files）
   -> Checkpoint CF-B
+  -> CF-B targeted amendment（export policy diagnostic；contracts owner）
+  -> Sampling experimental contract（contracts owner）
+  -> Anchor experimental contract（contracts owner；不宣称 stable/consumer 已接线）
+  -> ManifestV1/WatchConfigV1 deep-schema freeze（docs/checkpoint）
   -> PROG-1 contracts experimental artifact/parser/resolver（contracts owner，<=4 files）
   -> PROG-2 orchestrator executor + legacy-ops port（orchestrator owner，<=4 files）
   -> PROG-3 CLI legacy-directory adapter producer（CLI owner，2 files）
@@ -440,9 +453,11 @@ CF-1 允许文件精确为：本文件、`TARGET_ARCHITECTURE.md`、`MIGRATION_P
 
 Checkpoint CF-B 只证明 CF-3 experimental contract、Result/Diagnostic 不变量、首批 capability ID、unsupported 元数据要求和 stable/experimental 隔离成立；不得宣称 production facts 已接线。D-CAP-001 的首个真实 runtime consumer 是 CF-B 后的 PROG-2 orchestrator executor，facts 仍由后续 backend/adapter producer 提供，CLI 只呈现。contracts test 调用 helper 不计作 production consumer，contracts 也不得硬编码当前环境的 capability facts。
 
-PROG-1 文件候选：`contracts/src/experimental/program-v1.ts`、`contracts/src/experimental/export-v1.ts`、专属 parser/resolver test、experimental barrel。PROG-2 文件候选：`orchestrator/src/execute.ts`、`legacy-ops.ts`、`execute.test.ts`、`orchestrator/src/index.ts`；它先定义真实 Program consumer、`LegacyOpsExecutionRequest` 和 `executeLegacyOpsRequest`。PROG-3 文件候选：`cli/src/legacy-directory-v1.ts` 及其 test，同时把 legacy anchor/ops 解析放在该 adapter。三个 stacked slices 串行；PROG-1 保持 experimental，PROG-2 提供真实 consumer，PROG-3 提供真实 CLI producer。stable promotion 留到 Wave 2，且必须以 PROG-1/2/3 全部通过为前置。
+Sampling/Anchor 先只建立 experimental 边界 contract，避免 legacy `WatchConfig`、string anchor 或 `geometry2d` 泄漏进 ProgramArtifact。Anchor 的真实 manifest/layout producer-consumer 接线仍留在 Wave 2，并只消费 PROG-3 转换后的结构化 ref；这两个阶段不再互相作为前置，消除原 DAG 环。
 
-只有 Checkpoint CF-B PASS 后才能启动 ProgramArtifact vertical slice。只有 ProgramArtifact slice 合并后，Layout private compatibility skeleton 与 Renderer timeline inventory 才可按包并行；本波不创建 dormant RenderPlan，完整 RenderPlan 在 P4 由 producer/两个 backend consumer 同切片接线。
+PROG-1 文件候选：`contracts/src/experimental/program-v1.ts`、`contracts/src/experimental/export-v1.ts`、专属 parser/resolver test、experimental barrel。PROG-1 的启动条件增加：`ManifestV1`/`WatchConfigV1` 深层字段表、export 数值边界、format 重复/顺序规则、MP4 union 与 ART/EXP 测试归属全部冻结。PROG-2 文件候选：`orchestrator/src/execute.ts`、`legacy-ops.ts`、`execute.test.ts`、`orchestrator/src/index.ts`；它先定义真实 Program consumer、`LegacyOpsExecutionRequest` 和 `executeLegacyOpsRequest`。PROG-3 文件候选：`cli/src/legacy-directory-v1.ts` 及其 test，同时把 legacy anchor/ops 解析放在该 adapter。三个 stacked slices 串行；PROG-1 保持 experimental，PROG-2 提供真实 consumer，PROG-3 提供真实 CLI producer。stable promotion 留到 Wave 2，且必须以 PROG-1/2/3 全部通过为前置。
+
+Checkpoint CF-B PASS 后先执行上述 targeted amendment 与 Sampling/Anchor experimental prerequisites；Program deep-schema checkpoint PASS 后才能启动 ProgramArtifact vertical slice。只有 ProgramArtifact slice 合并后，Layout private compatibility skeleton 与 Renderer timeline inventory 才可按包并行；本波不创建 dormant RenderPlan，完整 RenderPlan 在 P4 由 producer/两个 backend consumer 同切片接线。
 
 Checkpoint P0.3-Skeleton 要求：layout/renderer 定向差分、unsupported contract tests、全量 test/build、stable producer/consumer 表和独立 review 均通过。
 

@@ -228,23 +228,23 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 输出 Critical/Important/Suggestion findings与 PASS/Request changes；不得实现沙箱。
 ```
 
-## 4.1 AV1-P1-T2-anchor：Anchor 稳定契约代理
+## 4.1 AV1-P1-T2-anchor-experimental：Anchor 实验契约代理
 
 ```text
-路线编号：AV1-P1-T2-anchor
-目标：建立结构化 AnchorRefV1，并接入已有 manifest producer 与 layout consumer，保持 StageIR 行为。
-允许修改：contracts 的指定 Anchor 类型文件、manifest compiler/test；3-5 个主要文件。
-禁止修改：Sampling、interpreter、layout placement、renderer。
+路线编号：AV1-P1-T2-anchor-experimental
+目标：先在 experimental 建立结构化 AnchorRefV1 与边界 parser/tests，不提前宣称 stable 或真实 consumer 已接线。
+允许修改：contracts experimental 的 Anchor 类型/parser、专属 test 与 experimental barrel；最多 3 个主要文件。
+禁止修改：manifest compiler、Sampling、interpreter、layout placement、renderer、stable root。
 
-前置：CF-A/CF-B 已通过，D-ANC-001/002、D-DIAG-001..003 已 Accepted。
+前置：CF-A/CF-B、targeted diagnostic amendment 与 Sampling experimental 均已 PASS；D-ANC-001/002、D-DIAG-001..003 已 Accepted。与 Sampling 共享 contracts owner，必须串行，不得并发修改 experimental barrel。
 
 任务：
-1. 先实现 ANC-001..012。
+1. 本切片实现 ANC-001、ANC-005..008 的 shape/parser 边界；ANC-002..004 与 ANC-009..012 分别留给真实 manifest/layout 接线和 PROG-3 legacy adapter。
 2. parser 只校验非空 shape；node existence 在 manifest；动态 anchor existence 在 registry/layout 阶段。
-3. 本切片只消费 PROG-3 已转换的结构化 ref；不得在 manifest compiler 新增或保留 legacy string parser。D-ANC-002 的解析与迁移属于 PROG-3。
+3. 不接入 legacy string parser；D-ANC-002 的解析与迁移属于 PROG-3。
 4. 记录 Phase 6 删除条件。
 
-验收：ANC-001..012；存在真实 producer/consumer；StageIR characterization 不变。
+验收：experimental 可导入、stable 不可导入；无 dormant stable export；为后续 ManifestV1 schema freeze 提供唯一 Anchor shape。
 ```
 
 ## 4.2 AV1-P1-T2-sampling-experimental：Sampling 实验契约代理
@@ -255,7 +255,7 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 允许修改：contracts experimental sampling/parser 与专属 test；最多 3 个主要文件。
 禁止修改：interpreter sampling 算法、manifest/layout/renderer、stable root 回导。
 
-前置：CF-A/CF-B 已通过，D-SMP-001..004、D-DIAG-001..003 已 Accepted。
+前置：CF-A/CF-B 与 targeted diagnostic amendment 已通过，D-SMP-001..004、D-DIAG-001..003 已 Accepted。
 
 任务：
 1. 实现 SMP-001..017 parser/contract tests。
@@ -274,6 +274,8 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 允许修改：contracts experimental 的 program/export/parser/resolver、专属 contract test 与 experimental barrel；最多 4 个主要文件。
 禁止修改：renderer timing 常量、CLI pipeline 的文件读取/执行逻辑、provider schema。
 
+启动门禁：SamplingSpecV1、AnchorRefV1 experimental contract 已通过；ManifestV1/WatchConfigV1 深层字段表、完整 ART/EXP diagnostic code/source/details/path/roadmap 映射、export 数值边界/format 顺序与重复规则、MP4 discriminated union、ART/EXP 测试归属已通过自动 checkpoint。任一缺失则 Request changes，不得写 parser。
+
 接口要求：
 - version 必须为 "1"；
 - source 是 trace/emit discriminated union；
@@ -285,7 +287,7 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 - ResolvedExportPlanV1 在 renderer 真正消费前同样保留在 experimental；resolver 只算 producer。
 - policy 数值、limits、formats、resolver context 和错误 schema 必须来自已审阅的 AV1-P0-T3 contract-freeze record；缺失时停止，不得猜测。
 
-验收：ART-001..012、EXP-001..026；等价 default/explicit 产生深度相同 plan；stable 根入口不可导入。
+验收：PROG-1 只负责 ART-001..006/009..012、EXP-001..009/012..026/043..044；ART-007/008 留 PROG-3，EXP-010/011 留 PROG-2；等价 default/explicit 产生深度相同 plan；stable 根入口不可导入。
 ```
 
 ## 5.1 AV1-P0-T3-PROG-3：Legacy directory adapter 代理

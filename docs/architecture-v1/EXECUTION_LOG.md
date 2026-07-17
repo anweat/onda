@@ -253,3 +253,19 @@ TDD 与门禁证据：
 - API/architecture reviewer：PASS；contract-test reviewer：PASS；security/dependency reviewer：PASS；`git diff --check` PASS。
 
 延期且未误宣称完成：production backend/adapter facts、PROG-2 runtime consumer、emit spy/无产物污染、general-path/ffmpeg failed、逐格式 partial publish/rollback、相对逻辑路径 producer validation。用户已授权后续 Checkpoint 自动审核，并在测试/构建/review 收束后自动原子提交。
+
+## 2026-07-17 — PROG-1 启动前自动 checkpoint
+
+状态：Request changes；未进入 parser RED/实现，先执行 CF-B targeted amendment 与 prerequisite slices。
+
+两路独立只读审核得到一致结论：
+
+- `ManifestV1`/`WatchConfigV1` 没有深层字段表；alias legacy 类型会把 assertions、debounce/未实现 sampling、geometry2d 与 string anchor 泄漏进 V1；
+- 原 Anchor prompt 要求消费 PROG-3 输出，而 PROG-3 又依赖 PROG-1/2，形成 DAG 环；
+- accepted D-EXP-002 要求 fast-preview/quality unsupported，但 `AV1_CAP_UNSUPPORTED` 强制 backend capabilityId+format，不能合法表示 policy rejection；
+- TEST_STRATEGY 尚未定义 ART-009..012/EXP-013..026，且 EXP-003/004 与 accepted 决策相反；
+- 旧 Target MP4 `h264+crf:number` 与 accepted `mpeg4/encoder-default` baseline 冲突，`ResolvedExportPlanV1.policyId` 也妨碍 default/等价 explicit 深度相等。
+
+采用修正：新增 `AV1_EXPORT_POLICY_UNSUPPORTED`（source=export、roadmap required），更新 Target codec union/canonical policyId 与完整测试归属；先串行完成 Sampling/Anchor experimental contract，再冻结 ManifestV1/WatchConfigV1 deep schema，之后重新审核 PROG-1。Anchor 的真实 manifest/layout consumer 接线保留在 Wave 2，legacy string parsing 仍只属于 PROG-3。未修改 interpreter、manifest、layout、renderer、CLI 或现有 pipeline 行为。
+
+Targeted amendment 状态：PASS。补齐 ART/export required/unknown/invalid/policy diagnostic 映射，严格区分 known-but-unsupported 与 unknown policy，冻结 formats 顺序/空值/重复规则及 ART/EXP 测试归属；首轮两路 review 的全部 findings 关闭，最终 architecture 与 test reviewer 均 PASS。定向 contracts build 与 8/8 tests PASS；全量 20/20 files、198/198 tests、9/9 package build PASS；`git diff --check` PASS。下一允许切片为 Sampling experimental。

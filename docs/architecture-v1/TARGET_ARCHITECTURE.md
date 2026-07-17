@@ -209,17 +209,25 @@ export interface ExplicitExportRequestV1 {
   };
   lottie: {
     version: "5.12.2";
+    frameRate: 30;
   };
-  mp4: {
-    codec: "h264";
-    pixelFormat: "yuv420p";
-    crf: number;
-  };
+  mp4:
+    | {
+        codec: "mpeg4";
+        pixelFormat: "yuv420p";
+        quality: { mode: "encoder-default" };
+      }
+    | {
+        codec: "h264";
+        pixelFormat: "yuv420p";
+        quality: { mode: "crf"; crf: 23 };
+      };
   unsupported: "error" | "report";
 }
 
 interface ResolvedExportPlanV1 {
-  policyId: string;
+  /** Present when the canonical plan exactly matches a frozen policy table. */
+  policyId?: "balanced-v1";
   raster: ExplicitExportRequestV1["raster"];
   timing: ExplicitExportRequestV1["timing"];
   formats: ExplicitExportRequestV1["formats"];
@@ -233,10 +241,12 @@ interface ResolvedExportPlanV1 {
 规则：
 
 - 默认模式面向参数控制能力较弱的模型，只要求选择用途和格式；默认值由带版本的 policy 决定。
+- 当前只有 `balanced-v1` 有冻结行为；已识别但未实现的 `fast-preview-v1`、`quality-v1` 返回 `AV1_EXPORT_POLICY_UNSUPPORTED`，未识别字符串返回 `AV1_EXPORT_POLICY_UNKNOWN`；两者都不得伪造 backend capability/format。
 - 全参数模式面向能够可靠产生完整结构化参数的模型；字段缺失、冲突或越界必须失败，不能补默认值。
 - Stage canvas 的 width/height/background 仍由 Manifest 唯一控制；export 只描述编码、时间、资源限制和后端参数，避免双重事实源。
 - explicit 中与未选择格式无关的后端字段仍需通过 schema 给出；resolver 只启用 `formats` 声明的后端，并验证交叉字段一致性。
 - 两种模式必须经过纯函数 `resolveExportRequest()` 转成同一个 `ResolvedExportPlanV1`，核心 layout/renderer/backend 不感知调用者使用了哪种模式。
+- `policyId` 由 canonical resolved value 决定：default balanced 与逐字段等价的 explicit 都得到 `balanced-v1`，其他合法 explicit 省略，因此等价输入保持深度相等。
 - 默认 policy 的任何行为变化都必须使用新的 policy id，例如 `balanced-v2`，不能原地修改 `balanced-v1`。
 - `ResolvedExportPlanV1` 是内部执行对象，不直接由模型生成。
 
@@ -390,5 +400,5 @@ cli            文件/命令行 adapter 与顶层编排
 3. Legacy 目录输入需要保留几个发布周期？本文默认仅保留本轮迁移期。
 4. RenderPlan 是否只作为 renderer 私有结构？本文默认是。
 5. Component descriptor 是否在本轮完成，还是推迟到主线迁移之后？本文将其安排在后段，可单独延期。
-6. V1 默认提供哪些 policy？本文暂定 `balanced-v1`、`fast-preview-v1`、`quality-v1`。
+6. Policy 决策已由 D-EXP-002 冻结：输入识别 `balanced-v1`、`fast-preview-v1`、`quality-v1`，当前只支持 `balanced-v1`；另两项返回 `AV1_EXPORT_POLICY_UNSUPPORTED`。
 7. explicit 模式的 `durationMs` 是否必填，还是允许使用显式 beat policy 推导？本文暂定必填，以保持严格模式无隐式默认。

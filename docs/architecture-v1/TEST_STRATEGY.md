@@ -152,6 +152,10 @@ Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 2
 | ART-006 | 未知 version | 失败，包含支持版本列表 |
 | ART-007 | legacy directory -> V1 | 转换结果与旧 pipeline 等价 |
 | ART-008 | legacy ops.json | 迁移期成功但产生 deprecation；删除期失败 |
+| ART-009 | 未知顶层字段 | parser 失败并以 segment path 指向该字段 |
+| ART-010 | 未知 source 字段 | parser 失败，不把 trace/emit 扩展当作兼容输入 |
+| ART-011 | 未知 export 字段 | parser 对 export 及其 nested object 做严格校验 |
+| ART-012 | Manifest item.style 扩展 | 仅显式 style extension dictionary 原样保留，不能放宽其他字段 |
 
 ### Sampling
 
@@ -179,16 +183,34 @@ Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 2
 |---|---|---|
 | EXP-001 | default 无 policy | 解析为审阅确定的默认 policy id |
 | EXP-002 | default balanced-v1 | 复现 baseline timing/limits/formats |
-| EXP-003 | default fast-preview-v1 | 使用受限尺寸、帧数和格式 |
-| EXP-004 | default quality-v1 | 使用版本化高质量参数 |
+| EXP-003 | default fast-preview-v1 | 返回 `AV1_EXPORT_POLICY_UNSUPPORTED` 与关闭 roadmap |
+| EXP-004 | default quality-v1 | 返回 `AV1_EXPORT_POLICY_UNSUPPORTED` 与关闭 roadmap |
 | EXP-005 | explicit 字段完整 | 严格解析成功，不补默认值 |
 | EXP-006 | explicit 缺字段 | 验证失败 |
 | EXP-007 | explicit 数值越界/非有限 | 验证失败 |
 | EXP-008 | default 与等价 explicit | ResolvedExportPlan 深度相等 |
-| EXP-009 | 未知 policy id | 失败并列出支持的 policy |
+| EXP-009 | 未知 policy id | 返回 `AV1_EXPORT_POLICY_UNKNOWN` 并列出三项 `knownPolicies` |
 | EXP-010 | unsupported=error | backend 不支持时整体失败 |
 | EXP-011 | unsupported=report | 生成受支持产物并记录缺失能力 |
 | EXP-012 | policy 实现变更 | 必须使用新 policy id，旧 fixture 保持不变 |
+| EXP-013 | balanced MP4 | 精确解析为 mpeg4/yuv420p/encoder-default |
+| EXP-014 | explicit mpeg4 | 合法 codec/quality union 解析成功 |
+| EXP-015 | explicit h264 | 只接受已冻结的 crf=23；不代表 runtime supported |
+| EXP-016 | codec/quality 错配 | mpeg4+crf 或 h264+encoder-default 失败 |
+| EXP-017 | balanced limits | 精确冻结 maxFrames/maxDurationMs/maxOutputBytes |
+| EXP-018 | snapshotCount=0 | preflight frame/duration 上界为 0 |
+| EXP-019 | snapshotCount=1 | 按冻结公式得到唯一初始 PNG frame |
+| EXP-020 | snapshotCount=n | 无 macro-switch 的 preflight 上界按冻结公式确定 |
+| EXP-021 | maxFrames 等于上界 | resolver 通过 |
+| EXP-022 | maxFrames 小于上界 | resolver 返回 max-frames diagnostic |
+| EXP-023 | maxDurationMs 等于 logical 上界 | resolver 通过 |
+| EXP-024 | maxDurationMs 小于 logical 上界 | resolver 返回 max-duration diagnostic |
+| EXP-025 | context 非有限/非 safe integer/负值 | resolver 返回结构化 invalid-value diagnostic |
+| EXP-026 | maxOutputBytes 输入 | 只验证并保留正 safe integer；actual bytes 留给 publisher gate |
+| EXP-043 | formats 顺序 | default override 与 explicit 都保留首次请求顺序，不按后端或字母重排 |
+| EXP-044 | formats 空/重复 | 空数组或重复 format 失败，不静默去重或补 default |
+
+归属约束：PROG-1 负责 ART-001..006/009..012 与 EXP-001..009/012..026/043..044 的 parser/resolver 语义；ART-007/008 属 PROG-3 legacy adapter，EXP-010/011 属 PROG-2 execution，实际 output bytes、staging、commit、rollback 由 export adapter/publisher 的后续测试覆盖。任何切片不得用纯 contract 测试冒充尚未接线的 runtime 行为。
 
 ### 6.1 骨架与 TODO 测试用例
 
@@ -426,5 +448,5 @@ rg -n "ops.json|toLegacySizeRequest|LayoutCandidate|ScoredLayoutCandidate|SpaceA
 3. Layout rect epsilon 是否采用 `1e-6`？
 4. Lottie 比较完整 JSON，还是只比较规范化摘要？本文建议摘要。
 5. 是否把 provider live test 纳入手动发布门禁，而非普通 CI？本文建议手动执行。
-6. 默认 policy 是否采用 `balanced-v1/fast-preview-v1/quality-v1` 三档？
+6. Policy 测试按 D-EXP-002：三档输入均被识别，只有 `balanced-v1` 成功；fast-preview/quality 返回专用 unsupported diagnostic。
 7. explicit 模式是否要求 `durationMs` 必填？本文建议必填。

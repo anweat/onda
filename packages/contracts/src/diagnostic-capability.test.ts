@@ -20,6 +20,8 @@ import type {
 
 // @ts-expect-error V1 diagnostics remain experimental until real consumers are wired.
 import type { DiagnosticV1 as StableDiagnosticV1 } from "@onda/contracts";
+// @ts-expect-error V1 diagnostic codes remain experimental with their diagnostic DTO.
+import type { DiagnosticCodeV1 as StableDiagnosticCodeV1 } from "@onda/contracts";
 // @ts-expect-error V1 capability contracts remain experimental until real producers/consumers are wired.
 import type { CapabilityIdV1 as StableCapabilityIdV1 } from "@onda/contracts";
 // @ts-expect-error Experimental capability values must not leak through the stable root.
@@ -128,7 +130,95 @@ describe("Architecture V1 diagnostic contract", () => {
       message: "missing roadmap",
       details: { capabilityId: "lottie.path.general", format: "lottie" },
     };
-    void [invalidPath, missingFormat, missingRoadmap, STABLE_CAPABILITY_IDS_V1, stableOkResultV1];
+    const policyUnsupported: DiagnosticV1<"AV1_EXPORT_POLICY_UNSUPPORTED"> = {
+      code: "AV1_EXPORT_POLICY_UNSUPPORTED",
+      severity: "error",
+      source: "export",
+      message: "Export policy fast-preview-v1 has no frozen behavior baseline.",
+      details: {
+        policy: "fast-preview-v1",
+        supportedPolicies: ["balanced-v1"],
+      },
+      roadmapId: "AV1-P4-EXPORT-POLICIES",
+    };
+    // @ts-expect-error Unsupported export policies require a roadmapId.
+    const policyWithoutRoadmap: DiagnosticV1<"AV1_EXPORT_POLICY_UNSUPPORTED"> = {
+      code: "AV1_EXPORT_POLICY_UNSUPPORTED",
+      severity: "error",
+      source: "export",
+      message: "missing roadmap",
+      details: { policy: "quality-v1", supportedPolicies: ["balanced-v1"] },
+    };
+    const policyWithWrongSource: DiagnosticV1<"AV1_EXPORT_POLICY_UNSUPPORTED"> = {
+      code: "AV1_EXPORT_POLICY_UNSUPPORTED",
+      severity: "error",
+      // @ts-expect-error Policy resolution belongs to export, not backend capability assessment.
+      source: "capability",
+      message: "wrong source",
+      details: { policy: "quality-v1", supportedPolicies: ["balanced-v1"] },
+      roadmapId: "AV1-P4-EXPORT-POLICIES",
+    };
+    const policyWithMissingDetails: DiagnosticV1<"AV1_EXPORT_POLICY_UNSUPPORTED"> = {
+      code: "AV1_EXPORT_POLICY_UNSUPPORTED",
+      severity: "error",
+      source: "export",
+      message: "missing policy",
+      // @ts-expect-error Policy and the exact supported-policy tuple are both required.
+      details: { supportedPolicies: ["balanced-v1"] },
+      roadmapId: "AV1-P4-EXPORT-POLICIES",
+    };
+    const policyWithMissingSupportedPolicies: DiagnosticV1<"AV1_EXPORT_POLICY_UNSUPPORTED"> = {
+      code: "AV1_EXPORT_POLICY_UNSUPPORTED",
+      severity: "error",
+      source: "export",
+      message: "missing supported policies",
+      // @ts-expect-error The exact supported-policy tuple is required.
+      details: { policy: "quality-v1" },
+      roadmapId: "AV1-P4-EXPORT-POLICIES",
+    };
+    const policyWithWrongSupportedSet: DiagnosticV1<"AV1_EXPORT_POLICY_UNSUPPORTED"> = {
+      code: "AV1_EXPORT_POLICY_UNSUPPORTED",
+      severity: "error",
+      source: "export",
+      message: "wrong supported set",
+      details: {
+        policy: "quality-v1",
+        // @ts-expect-error Only balanced-v1 has a frozen supported policy table.
+        supportedPolicies: ["balanced-v1", "quality-v1"],
+      },
+      roadmapId: "AV1-P4-EXPORT-POLICIES",
+    };
+    const requiredExportField: DiagnosticV1<"AV1_EXPORT_FIELD_REQUIRED"> = {
+      code: "AV1_EXPORT_FIELD_REQUIRED",
+      severity: "error",
+      source: "export",
+      message: "formats is required",
+      path: ["export", "formats"],
+      details: { field: "formats" },
+    };
+    const invalidExportValue: DiagnosticV1<"AV1_EXPORT_VALUE_INVALID"> = {
+      code: "AV1_EXPORT_VALUE_INVALID",
+      severity: "error",
+      source: "export",
+      message: "formats must be non-empty and unique",
+      path: ["export", "formats"],
+      details: { actual: [], constraint: "non-empty-unique-array", receivedType: "array" },
+    };
+    expect(policyUnsupported.details.supportedPolicies).toEqual(["balanced-v1"]);
+    void [
+      invalidPath,
+      missingFormat,
+      missingRoadmap,
+      policyWithoutRoadmap,
+      policyWithWrongSource,
+      policyWithMissingDetails,
+      policyWithMissingSupportedPolicies,
+      policyWithWrongSupportedSet,
+      requiredExportField,
+      invalidExportValue,
+      STABLE_CAPABILITY_IDS_V1,
+      stableOkResultV1,
+    ];
   });
 });
 

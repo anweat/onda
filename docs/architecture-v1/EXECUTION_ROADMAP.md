@@ -57,7 +57,7 @@ contracts
 3. `RenderPlan`、`LayoutProblem`、`LayoutPlan`、`LayoutEvaluation` 都是包内 IR。
 4. legacy 目录输入只存在于 CLI 边界，并在 Phase 6 删除。
 5. Component Descriptor 属于 V1 必须项。
-6. default policy 使用 `balanced-v1`、`fast-preview-v1`、`quality-v1`；policy 行为不可原地修改。
+6. default 输入识别 `balanced-v1`、`fast-preview-v1`、`quality-v1`，但当前只有 `balanced-v1` 有冻结行为；其余返回 `AV1_EXPORT_POLICY_UNSUPPORTED`，policy 行为不可原地修改。
 7. explicit 模式的 `durationMs` 必填，字段缺失或越界直接失败。
 8. 当前阻断环境为仓库外隔离的 Node 22 + pnpm 9.12；Conda 或等价包管理器均可。前置 Linux CI 不阻断 Phase 0/1。
 9. 不在架构迁移 PR 中同时引入 lint、coverage、视觉策略或布局行为优化。
@@ -299,7 +299,7 @@ Phase 0.3 设计冻结至少必须明确：
 ### Wave 1.5：完整骨架（先串行冻结、再按包有限并行）
 
 - CF-1 接受后，由同一 contracts owner 串行完成 CF-2 stable/experimental 与 CF-3 capability/error；
-- Checkpoint CF-B 通过后串行完成 PROG-1 contracts experimental、PROG-2 orchestrator executor/legacy port、PROG-3 CLI adapter；每项 2–4 个主要文件；
+- Checkpoint CF-B 后先完成 export-policy diagnostic targeted amendment、Sampling/Anchor experimental prerequisites 与 ManifestV1/WatchConfigV1 deep-schema checkpoint；之后再串行完成 PROG-1 contracts experimental、PROG-2 orchestrator executor/legacy port、PROG-3 CLI adapter；每项 2–4 个主要文件；
 - PROG-3 合并后，layout private compatibility skeleton 与 renderer timeline inventory 才可并行，且禁止修改 contracts；
 - Checkpoint P0.3-Skeleton 汇合两包差分、unsupported contract、全量 test/build 和独立 review；
 - descriptor 骨架只有在 registry capability consumer 已定义后落地；
@@ -307,7 +307,7 @@ Phase 0.3 设计冻结至少必须明确：
 
 ### Wave 2：Contracts 稳定晋升（串行）
 
-CF-2 experimental split 和 P0.3 PROG-1 parser/resolver 已是前置完成项，不得重复启动。顺序：Anchor 真实主线 -> Sampling adapter/interpreter vertical consumer -> ProgramArtifact/ExportRequest stable promotion -> production resolver migration。共享 `contracts/src/index.ts`，因此全部由单一 contracts owner 串行编辑；任何晋升都必须已有真实 producer/consumer。
+CF-2 experimental split、Sampling/Anchor experimental contract 和 P0.3 PROG-1 parser/resolver 是 Wave 2 前置项，不得重复启动。顺序：Anchor 真实主线 -> Sampling adapter/interpreter vertical consumer -> ProgramArtifact/ExportRequest stable promotion -> production resolver migration。共享 `contracts/src/index.ts`，因此全部由单一 contracts owner 串行编辑；任何晋升都必须已有真实 producer/consumer。
 
 ### Wave 3：Producer/Consumer 迁移（有限并行）
 
@@ -337,7 +337,7 @@ descriptor 契约、registry 派生机制和 context generator 先串行锁定�
 | CF-3 diagnostic/capability | CF-B PASS | experimental Diagnostic/Result/Capability contract 与不变量完成；20/20 files、198/198 tests、9/9 build；API/test/security 三路复审 PASS；runtime consumer 保持在 PROG-2 |
 | 远端 CI | 延后 | 不阻断当前 Phase 0/1；在收口/发布准备阶段补齐 |
 
-因此当前允许继续：按 DAG 串行执行 PROG-1 contracts experimental artifact/parser/resolver，并在独立复审和测试收束后停止。当前不应执行：越过 PROG-1 直接启动 PROG-2/PROG-3、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
+因此当前允许继续：PROG-1 自动 preflight 已判定 Request changes；先完成 CF-B targeted diagnostic amendment，再按单一 contracts owner 串行执行 Sampling、Anchor experimental prerequisites 与 deep-schema checkpoint。当前不应执行：在 deep schema 与 export exact rules 冻结前写 PROG-1 parser、越过 PROG-1 启动 PROG-2/PROG-3、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
 
 ## 10. 完成定义
 
