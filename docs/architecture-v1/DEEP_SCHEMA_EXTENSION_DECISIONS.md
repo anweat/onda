@@ -24,11 +24,9 @@ interface WatchConfigV1 {
   scope?: { entry: string };
 }
 
-interface WatchVariableBindingV1 {
-  identity?: "by_value" | "by_index";
-  x?: string;
-  y?: string;
-}
+type WatchVariableBindingV1 =
+  | { identity?: "by_value" | "by_index"; x?: never; y?: never }
+  | { identity?: "by_value" | "by_index"; x: string; y: string };
 
 interface ManifestV1 {
   beat?: number;

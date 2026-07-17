@@ -296,3 +296,25 @@ Targeted amendment 状态：PASS。补齐 ART/export required/unknown/invalid/po
 - 组件未来 params/style schema/逻辑 asset index 由 descriptor/module 拥有，不以 open config、style 逃生口或绝对路径预埋。
 
 Watch 实现输入已冻结为 WAT-001..020、5 类 parser diagnostic 和 A-G 固定解析顺序；Sampling 子树 diagnostics 原样透传。两路最终只读复审分别覆盖 extension/projection/native evolution 与 Watch/parser/test surface，均 PASS；`git diff --check` PASS。该 checkpoint 只冻结文档和提示词，不宣称 module registry、projection、Watch/Manifest runtime consumer 已接线。
+
+## 2026-07-17 — WatchConfigV1 experimental contract
+
+状态：PASS；Watch deep-schema experimental parser 完成，下一切片为 ManifestV1。
+
+实现与接口：
+
+- 新增 `WatchConfigV1`、成对 x/y 的 `WatchVariableBindingV1` union、`WatchScopeV1`、`WatchParseContextV1` 与纯 `parseWatchConfigV1`；仅从 experimental 入口导出；
+- 新增 5 类 code-specific Watch parser diagnostic；固定 root -> variables/binding -> scope -> Sampling 的首错顺序，Sampling failure Result 原样透传；
+- variables 至少一个 own channel，保持 `Object.keys` 顺序；identity 不物化 by_value 默认；x/y 成对且引用声明 channel；scope 缺失不物化 global；
+- 排除 component/into/label/highlight_on/assertions 与 extension/module/import/check/validator dormant 字段；未修改 legacy WatchConfig 或 interpreter；
+- 所有成功输出 fresh；使用 entries 构造 record，安全保留 `__proto__`/`constructor` channel；NaN/Infinity 规范化，object/function/symbol/bigint/undefined 不进入 diagnostic actual；
+- stable 负向 compile guards 覆盖 config/context/binding/scope/parser；未接入 module registry、projection、manifest、layout、renderer 或 fixture。
+
+TDD 与门禁：
+
+- RED：专属 WAT-001..020 产生 47 cases，46 failed / 1 passed；原因是 parser/types 尚未实现；contracts build 同步因 experimental exports 缺失失败；
+- GREEN 后追加 prototype-like channel、非有限/非 JSON-safe actual、own undefined x/y、完整首错顺序与类型互斥守卫，最终定向 58/58 PASS；
+- contracts 相邻 5 files / 85 tests PASS；最终全仓 23/23 files、275/275 tests PASS；9/9 package build PASS；
+- API/architecture/security 与 test/adversarial 两路最终只读复审均 PASS；CodeGraph impact 无 production consumer；`git diff --check` PASS。
+
+范围声明：本切片是 experimental data/parser producer，不冒充 interpreter runtime consumer，也不提升 stable。后续 consumer slice 仍须对 by_value/by_index、point、scope/global、on_write/every_nth 执行当前 trace fixture differential tests。

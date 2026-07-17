@@ -340,7 +340,7 @@ descriptor 契约、registry 派生机制和 context generator 先串行锁定�
 | CF-3 diagnostic/capability | CF-B PASS | experimental Diagnostic/Result/Capability contract 与不变量完成；20/20 files、198/198 tests、9/9 build；API/test/security 三路复审 PASS；runtime consumer 保持在 PROG-2 |
 | 远端 CI | 延后 | 不阻断当前 Phase 0/1；在收口/发布准备阶段补齐 |
 
-因此当前允许继续：Sampling/Anchor 与 targeted amendment 已 PASS；用户已接受 deep-schema 扩展约束，按单一 contracts owner 先实现 WatchConfigV1，再实现 ManifestV1 并执行 checkpoint。当前不应执行：在两个 deep-schema parser 与 export exact rules 通过前写 PROG-1 parser、把文档级 module/projection port 导出为 dormant API、越过 PROG-1 启动 PROG-2/PROG-3、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
+因此当前允许继续：Sampling/Anchor、targeted amendment、deep-schema 决策与 WatchConfigV1 experimental parser 已 PASS；按单一 contracts owner 下一步实现 ManifestV1 并执行 deep-schema checkpoint。当前不应执行：在 Manifest parser 与 export exact rules 通过前写 PROG-1 parser、把文档级 module/projection port 导出为 dormant API、越过 PROG-1 启动 PROG-2/PROG-3、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
 
 ## 10. 完成定义
 

@@ -26,6 +26,11 @@ export type DiagnosticCodeV1 =
   | "AV1_ART_FIELD_REQUIRED"
   | "AV1_ART_FIELD_UNKNOWN"
   | "AV1_ART_VALUE_INVALID"
+  | "AV1_WATCH_FIELD_REQUIRED"
+  | "AV1_WATCH_FIELD_UNKNOWN"
+  | "AV1_WATCH_VALUE_INVALID"
+  | "AV1_WATCH_CHANNEL_INVALID"
+  | "AV1_WATCH_BINDING_REF_UNKNOWN"
   | "AV1_SMP_N_REQUIRED"
   | "AV1_SMP_N_INVALID"
   | "AV1_SMP_FIELD_REQUIRED"
@@ -69,6 +74,19 @@ export interface DiagnosticDetailsByCodeV1 {
     receivedType: string;
     actual?: JsonValueV1;
   };
+  AV1_WATCH_FIELD_REQUIRED: { field: string; requiredWith?: string };
+  AV1_WATCH_FIELD_UNKNOWN: { field: string; allowedFields: string[] };
+  AV1_WATCH_VALUE_INVALID: {
+    field: string;
+    constraint: "object" | "non-empty-object" | "known-identity" | "non-empty-string";
+    receivedType: string;
+    actual?: JsonValueV1;
+  };
+  AV1_WATCH_CHANNEL_INVALID: {
+    channel: string;
+    constraint: "non-empty-non-whitespace-string";
+  };
+  AV1_WATCH_BINDING_REF_UNKNOWN: { field: "x" | "y"; reference: string };
   AV1_SMP_N_REQUIRED: { path: DiagnosticPathV1 };
   AV1_SMP_N_INVALID: { actual: JsonValueV1; min: number; max: number };
   AV1_SMP_FIELD_REQUIRED: { field: string };
@@ -152,6 +170,11 @@ interface DiagnosticSourceByCodeV1 {
   AV1_ART_FIELD_REQUIRED: "parser";
   AV1_ART_FIELD_UNKNOWN: "parser";
   AV1_ART_VALUE_INVALID: "parser";
+  AV1_WATCH_FIELD_REQUIRED: "parser";
+  AV1_WATCH_FIELD_UNKNOWN: "parser";
+  AV1_WATCH_VALUE_INVALID: "parser";
+  AV1_WATCH_CHANNEL_INVALID: "parser";
+  AV1_WATCH_BINDING_REF_UNKNOWN: "parser";
   AV1_SMP_N_REQUIRED: "parser";
   AV1_SMP_N_INVALID: "parser";
   AV1_SMP_FIELD_REQUIRED: "parser";
