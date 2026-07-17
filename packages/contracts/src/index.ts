@@ -1,11 +1,10 @@
 /**
- * Onda 端口契约 —— 所有跨模块类型的单一来源。
+ * Onda 稳定端口契约 —— 已有跨模块 producer/consumer 的单一来源。
  * 对应 ARCHITECTURE.md §二。改这里需要同步相关模块。
- * 标注：✅ 已实现 / 🟡 部分实现 / 🔶 未实现或 dormant。
- *
  * 约束：
  * - 本文件只定义跨模块边界；解释器内部读写流 `RWOp` 仍属于 @onda/interpreter 内部类型。
  * - 外部模块应消费 `SnapshotLog`，不要直接依赖低层 instrumentation 事件。
+ * - 尚无 producer/consumer 的草案只能从 `@onda/contracts/experimental` 导入。
  */
 
 // ───────────────────────── 基础几何 ─────────────────────────
@@ -49,8 +48,14 @@ export interface WatchConfig {
   variables: Record<string, VarBinding>;
   sampling: SamplingSpec;
   scope?: { entry?: string };
-  /** 🔶 Dormant: 当前 trace/emit 管线尚未消费数据级断言。 */
+  /** Legacy input compatibility; versioned WatchConfigV1 will exclude assertions. */
   assertions?: DataAssertion[];
+}
+
+interface DataAssertion {
+  check: string;
+  on: "every_step" | "after_step";
+  severity?: "error" | "warning";
 }
 
 export interface VarBinding {
@@ -66,28 +71,19 @@ export interface VarBinding {
 export type SamplingStrategy =
   | "on_write"
   | "every_nth"
-  /** 🔶 Unimplemented: 当前 trace 管线接受该值，但行为等同 on_write。 */
+  /** Legacy-only input; V1 must return an unsupported diagnostic. */
   | "on_external_loop"
-  /** 🔶 Unimplemented: 当前 trace 管线接受该值，但行为等同 on_write。 */
+  /** Legacy-only input; V1 must return an unsupported diagnostic. */
   | "on_event"
-  /** 🔶 Unimplemented: 当前 trace 管线接受该值，但行为等同 on_write。 */
+  /** Legacy-only input; V1 must return an unsupported diagnostic. */
   | "adaptive";
 
 export interface SamplingSpec {
-  /**
-   * ✅ 当前有独立行为：on_write、every_nth。
-   * 🔶 当前仅保留类型入口：on_external_loop、on_event、adaptive。
-   */
   strategy: SamplingStrategy;
   targets?: string[];
   n?: number;
+  /** Legacy-only input; not part of the future SamplingSpecV1. */
   debounce_ms?: number;
-}
-
-export interface DataAssertion {
-  check: string;
-  on: "every_step" | "after_step";
-  severity?: "error" | "warning";
 }
 
 // ───────────────────────── 2.2 SnapshotLog ✅ ─────────────────────────
@@ -177,7 +173,7 @@ export interface StageIR {
 
 export interface SpaceNode {
   id: string;
-  /** ✅ pixel/cartesian2d 已使用；🔶 geometry2d 仅为远期契约。 */
+  /** geometry2d remains legacy input compatibility until ManifestV1 is introduced. */
   adapter: "pixel" | "cartesian2d" | "geometry2d";
   config?: Record<string, unknown>;
 }
@@ -250,20 +246,6 @@ export interface ComponentRegistry {
   all(): ComponentDefinition[];
 }
 
-// ───────────────────────── 2.6 SpaceAdapter 🔶 dormant ─────────────────────────
-/**
- * Dormant / experimental contract.
- *
- * 当前没有实现类，也没有 layout/components/renderer 调用者；cartesian2d 投影目前由
- * SpaceNode.config + components/space.ts helper 完成。未来落地 SpaceAdapter 前应重新审阅
- * measure/frame/anchor 语义，不把当前接口视为冻结 API。
- */
-export interface SpaceAdapter {
-  measure(content: StageNode[], constraint: SizeConstraint): SizeRequest;
-  frame(rect: Rect, content: StageNode[]): void;
-  anchor(ref: string): Point;
-}
-
 // ───────────────────────── 2.7 LayoutResult ✅ ─────────────────────────
 export interface LayoutResult {
   pass: boolean;
@@ -275,7 +257,7 @@ export interface Diagnostic {
   type:
     | "overlap"
     | "out_of_canvas"
-    /** 🔶 dormant: reserved for anchors that resolve but are placed too far; currently no producer. */
+    /** Legacy surface only; no current producer. */
     | "annotation_far"
     | "too_dense"
     | "font_too_small"
@@ -287,7 +269,7 @@ export interface Diagnostic {
     | "comparison_too_many"
     /** ✅ R3 layout solver: comparison nodes request incompatible sizes/aspects. */
     | "comparison_size_asymmetry"
-    /** 🔶 R3 planned: grid cells are smaller than component requests; currently no producer. */
+    /** Legacy surface only; no current producer. */
     | "grid_cell_too_small"
     /** ✅ R3 layout solver: too many subject nodes for one scene. */
     | "too_many_subjects"
@@ -301,48 +283,11 @@ export interface Diagnostic {
 }
 
 // ───────────────────────── 2.8 RenderResult ✅ ─────────────────────────
-export interface Frame {
-  /** 帧序号 */
-  index: number;
-  /** 该帧每个 node 的可绘制图元 */
-  drawables: Record<string, Drawable>;
-}
-
 export interface RenderResult {
   frameCount: number;
   durationMs: number;
   lottie?: object;
+  /** Legacy surface only; no current producer. */
   pngSequence?: Uint8Array[];
   keyframeParams?: object;
-}
-
-// ───────────────────────── 2.8b RenderBackend 🔶 dormant ─────────────────────────
-/**
- * Dormant renderer abstraction.
- *
- * 当前 renderer 使用 `renderLottie()` / `renderPngFrames()` 这类直接函数，没有 RenderBackend
- * 实现类或调用者。该接口保留为未来后端抽象占位，不是当前已落地架构。
- */
-export interface RenderBackend {
-  id: "lottie" | "canvas";
-  emit(frames: Frame[], stage: StageIR, layout: LayoutResult | LayoutResult[]): RenderResult;
-}
-
-// ───────────────────────── 2.9 GeometrySpec 🔶 dormant ─────────────────────────
-/**
- * Dormant / experimental contract.
- *
- * Geometry engine is not implemented in the current repo. This shape is a placeholder for future
- * geometry-to-layout integration, not a stable producer/consumer contract.
- */
-export interface GeometrySpec {
-  points: Record<string, Point>;
-  shapes: GeoShape[];
-  anchors: Record<string, string>;
-  freeParams: string[];
-}
-
-export interface GeoShape {
-  kind: "segment" | "circle" | "polygon" | "vector";
-  refs: string[];
 }
