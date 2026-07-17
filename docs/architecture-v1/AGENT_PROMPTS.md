@@ -260,7 +260,7 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 任务：
 1. 实现 SMP-001..017 parser/contract tests。
 2. unknown/legacy strategy 返回 AV1_SMP_UNSUPPORTED_STRATEGY，不得映射 on_write。
-3. targets/n 规则完全来自 decision registry，不自行规范化。
+3. 公开纯函数 `parseSamplingSpecV1(input, {declaredChannels,path?})`；targets/n 规则完全来自 decision registry，不展开缺失 targets，不排序、去重或修改输入；空 targets 拒绝。
 4. 只有 CLI artifact producer 与 interpreter consumer 在后续 vertical slice 同时接线后，才由单一 contracts owner 另行提升 stable。
 
 验收：SMP-001..017；experimental 可导入、stable 不可导入；无 dormant stable export。

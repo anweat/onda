@@ -127,6 +127,7 @@ type SamplingSpecV1 =
 - `n` 为 safe integer，范围 `1..Number.MAX_SAFE_INTEGER`；
 - on_write 出现 n/debounce、every_nth 缺 n、未知字段、未知 channel、重复 target 均失败；
 - D-SMP-002 若接受，targets 缺失在 V1 表示所有声明 channels；legacy adapter 必须显式转写旧 artifact，不能让 core 猜测；
+- parser API 为 `parseSamplingSpecV1(input, {declaredChannels,path?})`；context 必填且只读，调用方保证 channel 为唯一非空字符串；缺失 targets 保持缺失，显式 `[]` 失败，其他 targets 保持请求顺序；
 - `on_external_loop/on_event/adaptive` 与任意未知字符串返回 `AV1_SMP_UNSUPPORTED_STRATEGY`。
 
 ## 6. Anchor 与验证阶段
@@ -232,6 +233,10 @@ interface EncodedArtifactV1 {
 | `AV1_ART_VALUE_INVALID` | parser | constraint/receivedType/actual? |
 | `AV1_SMP_N_REQUIRED` | parser | path |
 | `AV1_SMP_N_INVALID` | parser | actual/min/max |
+| `AV1_SMP_FIELD_REQUIRED` | parser | field |
+| `AV1_SMP_FIELD_UNKNOWN` | parser | field/allowedFields |
+| `AV1_SMP_FIELD_FORBIDDEN` | parser | field/strategy |
+| `AV1_SMP_VALUE_INVALID` | parser | field/constraint/receivedType/actual? |
 | `AV1_SMP_TARGET_UNKNOWN` | parser | target |
 | `AV1_SMP_TARGET_DUPLICATE` | parser | target/index |
 | `AV1_SMP_UNSUPPORTED_STRATEGY` | capability | strategy |

@@ -269,3 +269,9 @@ TDD 与门禁证据：
 采用修正：新增 `AV1_EXPORT_POLICY_UNSUPPORTED`（source=export、roadmap required），更新 Target codec union/canonical policyId 与完整测试归属；先串行完成 Sampling/Anchor experimental contract，再冻结 ManifestV1/WatchConfigV1 deep schema，之后重新审核 PROG-1。Anchor 的真实 manifest/layout consumer 接线保留在 Wave 2，legacy string parsing 仍只属于 PROG-3。未修改 interpreter、manifest、layout、renderer、CLI 或现有 pipeline 行为。
 
 Targeted amendment 状态：PASS。补齐 ART/export required/unknown/invalid/policy diagnostic 映射，严格区分 known-but-unsupported 与 unknown policy，冻结 formats 顺序/空值/重复规则及 ART/EXP 测试归属；首轮两路 review 的全部 findings 关闭，最终 architecture 与 test reviewer 均 PASS。定向 contracts build 与 8/8 tests PASS；全量 20/20 files、198/198 tests、9/9 package build PASS；`git diff --check` PASS。下一允许切片为 Sampling experimental。
+
+## 2026-07-17 — Sampling experimental 启动前 checkpoint
+
+状态：规格补齐后 PASS，进入 TDD。两路只读 preflight 先判定 TEST_STRATEGY、declaredChannels 与 malformed-input diagnostic 未冻结；现已逐项定义 SMP-001..017，补齐 4 项 sampling-specific shape diagnostic，并冻结 `parseSamplingSpecV1(input,{declaredChannels,path?})`。缺失 targets 保持缺失并表示全部 declared channels，显式空数组失败，其他 targets 保序且不去重；context 为必填 readonly 可信 manifest context。parser 只依赖 experimental Diagnostic/Result，不接入 legacy WatchConfig、interpreter、manifest、layout、renderer 或 stable root。
+
+实现状态：PASS。RED 阶段 contracts build 因缺少 Sampling exports 失败，Sampling runtime 9 项中 8 项失败；GREEN 后实现 strict union、n/targets/channel validation、roadmap-bound legacy/unknown strategy 与 segment paths。首轮实现 review 发现 inherited property 接受、NaN/Infinity JSON 失真、every_nth targets/非字符串 target/stable context 门禁不足；全部以 own-property 检查、稳定字符串规范化和负向/分支测试关闭。最终 API/architecture 与 test reviewer 均 PASS；定向 contracts build、3 files/17 tests、`git diff --check` PASS；全量 21/21 files、207/207 tests、9/9 package build PASS。Sampling 仍只从 experimental 导出，无 production consumer，不宣称 stable。

@@ -161,11 +161,25 @@ Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 2
 
 | ID | 场景 | 预期 |
 |---|---|---|
-| SMP-001 | on_write | 行为与基线相同 |
-| SMP-002 | every_nth + n=2 | 保留每第二采样点及末帧 |
-| SMP-003 | every_nth 缺 n | 使用已审阅默认值或失败，不能模糊 |
-| SMP-004 | n <= 0/非有限 | 结构化验证失败 |
-| SMP-005 | on_event/adaptive/external_loop | V1 明确拒绝，不等同 on_write |
+| SMP-001 | on_write | parser 成功且 targets 保持缺失 |
+| SMP-002 | on_write + 已声明 targets | 成功并保持请求顺序 |
+| SMP-003 | every_nth + n=1 | parser 成功；运行采样留给 consumer slice |
+| SMP-004 | every_nth + n=Number.MAX_SAFE_INTEGER | parser 成功 |
+| SMP-005 | every_nth 缺 n | `AV1_SMP_N_REQUIRED`，不补默认值 |
+| SMP-006 | n 非正/非有限/非整数/非 number/超 safe integer | `AV1_SMP_N_INVALID` |
+| SMP-007 | on_write 出现 n；任一策略出现 debounce_ms | `AV1_SMP_FIELD_FORBIDDEN` |
+| SMP-008 | 合法策略 targets 缺失 | 成功且保持缺失，语义为所有 declared channels |
+| SMP-009 | targets 非数组或空数组 | `AV1_SMP_VALUE_INVALID` |
+| SMP-010 | target 非字符串或空字符串 | `AV1_SMP_VALUE_INVALID`，path 指向索引 |
+| SMP-011 | targets 全部合法 | 成功并保持输入顺序 |
+| SMP-012 | target 重复 | `AV1_SMP_TARGET_DUPLICATE`，不去重 |
+| SMP-013 | target 未声明 | `AV1_SMP_TARGET_UNKNOWN`，path 指向索引 |
+| SMP-014 | on_external_loop | `AV1_SMP_UNSUPPORTED_STRATEGY` + roadmap |
+| SMP-015 | on_event | `AV1_SMP_UNSUPPORTED_STRATEGY` + roadmap |
+| SMP-016 | adaptive | `AV1_SMP_UNSUPPORTED_STRATEGY` + roadmap |
+| SMP-017 | 任意未知 strategy 字符串 | `AV1_SMP_UNSUPPORTED_STRATEGY` + roadmap |
+
+本矩阵只验 `parseSamplingSpecV1(input, {declaredChannels,path?})` 的纯 contracts 边界；`declaredChannels` 是必填 readonly、非空字符串且无重复的可信 manifest context，`path` 是可选 sampling 根路径。parser 不展开缺失 targets、不排序、不去重、不修改输入；显式 `[]` 拒绝。根值非 object、缺失/非字符串 strategy、未知字段作为 SMP-001..017 的附加 shape 参数化用例，分别映射 `AV1_SMP_VALUE_INVALID`、`AV1_SMP_FIELD_REQUIRED`、`AV1_SMP_VALUE_INVALID`、`AV1_SMP_FIELD_UNKNOWN`。所有预期输入错误返回 `ResultV1` 而非抛裸异常，不得把 parser 成功冒充 interpreter 已消费 V1 Sampling。
 
 ### Anchor
 
