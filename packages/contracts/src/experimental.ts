@@ -61,3 +61,6 @@ export interface GeoShape {
   kind: "segment" | "circle" | "polygon" | "vector";
   refs: string[];
 }
+
+export * from "./experimental/diagnostic-v1.js";
+export * from "./experimental/capability-v1.js";
