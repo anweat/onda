@@ -1,0 +1,430 @@
+# Onda Architecture V1 测试与验收说明
+
+> 状态：Proposed，等待人工审阅。
+>
+> 本文只定义迁移测试，不改变现有产品功能和视觉预期。
+
+## 1. 测试目标
+
+Architecture V1 测试需要回答三个问题：
+
+1. 新接口是否表达了正确且可验证的语义？
+2. producer/consumer 迁移是否保持现有行为？
+3. legacy 删除后是否仍有完整端到端主线？
+4. 完整骨架中的未实现细节是否通过明确 unsupported/TODO 语义封闭？
+5. 默认策略导出与全参数导出是否解析到同一条确定性执行主线？
+
+迁移不是通过“测试仍然是绿色”来证明，而是通过迁移前后对同一输入的结构化结果比较来证明。
+
+## 2. 基线命令
+
+当前必跑门禁：
+
+```powershell
+pnpm test
+pnpm build
+```
+
+定向测试示例：
+
+```powershell
+pnpm vitest run packages/contracts packages/manifest
+pnpm vitest run packages/layout/src/layout.test.ts
+pnpm vitest run packages/renderer/src/canvas.test.ts packages/renderer/src/lottie.test.ts
+pnpm vitest run packages/cli/src/pipeline.test.ts packages/cli/src/examples.test.ts
+```
+
+Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 22、pnpm 9.12，不要求前置 Ubuntu Linux。隔离环境必须从临时干净副本执行 frozen install、`pnpm test` 与 `pnpm build`，不得复用工作区 `node_modules` 或全局 pnpm。项目目前没有 lint、coverage 和正式 visual regression 命令；若引入，应作为独立 tooling PR，不与接口迁移混合。远端 Linux CI 延后到收口/发布准备阶段。
+
+## 3. 测试层次
+
+### 3.1 Contract tests
+
+验证版本、discriminated union、合法值、错误和兼容 adapter。
+
+适用：contracts、ProgramArtifact、Sampling、Anchor、ExportRequest、ComponentDescriptor、capability/unsupported 状态。
+
+### 3.2 Characterization tests
+
+固定当前实现的真实结果，不判断当前策略是否完美。
+
+适用：SnapshotLog、StageIR、LayoutResult、timeline、renderer tracks。
+
+### 3.3 Differential tests
+
+同一输入同时走 legacy 和 V1 路径，比较规范化结果。
+
+适用：ProgramArtifact adapter、LayoutCandidate -> LayoutPlan 迁移、旧/new renderer pipeline。
+
+### 3.4 Integration tests
+
+验证包之间的主线边界和错误传播。
+
+适用：orchestrator -> validation -> interpreter/manifest/layout -> renderer -> CLI。
+
+### 3.5 Visual regression
+
+验证布局和渲染迁移没有产生非预期视觉变化。
+
+建议同时保存：
+
+- PNG 感知哈希或固定平台 golden；
+- LayoutResult 规范化 JSON；
+- Lottie layer/track 摘要，而不是整个 JSON 大 snapshot。
+
+### 3.6 Skeleton tests
+
+验证完整骨架不是空壳：
+
+- 每个目标阶段可以被 import；
+- 输入/输出/错误类型可以组成完整管线；
+- 未实现 capability 返回 `unsupported`，不返回空成功结果；
+- 每个 TODO 编号能映射到迁移任务和关闭测试；
+- default/explicit export 都能解析成 ResolvedExportPlan。
+
+## 4. 基线 Fixture 集
+
+至少锁定以下场景：
+
+| Fixture | 主要能力 | 必须保护的结果 |
+|---|---|---|
+| bubble-sort | trace、cell identity、swap/compare、Array1D、Pointer | Snapshot 事件、cell id 移动、基础布局、FLIP |
+| gradient-descent | scalar/point、every_nth、Trajectory | 采样点、轨迹累积、Cartesian 投影 |
+| emit-newton-sqrt | emit、viz API | maxSnapshots、显式 step、生成验证 |
+| dual-array-compare | comparison group | target 分组、candidate kind、诊断 |
+| tiny-overlay | overlay/tiny canvas | fallback、density、越界、overlay stack |
+| neural-propagation | 多组件/复杂绑定 | component descriptor、layout sequence |
+| function-morph | path/Lottie | simple path、unsupported path、track timing |
+| heatmap-diffusion | Array2D | grid measure/render、跨帧数据 |
+
+## 5. 全局不变量断言
+
+### INV-001 Snapshot identity
+
+同一 trace/emit 输入在迁移前后：
+
+- Snapshot 数量相同；
+- `cells` 的 id/value 关系相同；
+- swap/compare/event 相同；
+- `line/scope/scalars/points` 相同。
+
+### INV-002 Manifest compilation
+
+规范化后 StageIR 的 canvas、clock、spaces、nodes、timeline 相同。Legacy anchor 可以通过 adapter 转换，但 compiler 输出必须一致。
+
+### INV-003 Layout behavior
+
+同一 StageIR/Snapshot/registry：
+
+- candidate kind 相同；
+- rect key 集合相同；
+- rect 数值在约定 epsilon 内相同；
+- diagnostics type/severity/elements 相同；
+- `pass` 相同；
+- previous-frame 稳定选择相同。
+
+建议 epsilon：`1e-6`，如果现有算法产生更大浮点差异，必须逐例解释，不得放宽为像素级容忍来掩盖逻辑变化。
+
+### INV-004 Renderer semantics
+
+- snapshot beat 相同；
+- timeline activation 相同；
+- node data binding 相同；
+- Canvas planned frame 数量相同；
+- Lottie layer 类型、track id 和关键时间相同；
+- unsupported capability 不能丢失。
+
+### INV-005 Failure behavior
+
+无效 artifact、Sampling、anchor、component、channel、space 和 backend capability 必须产生可定位的错误/诊断，不得静默使用另一语义。
+
+## 6. Contract 测试用例
+
+### ProgramArtifactV1
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| ART-001 | 合法 trace artifact | 解析成功，保留 algorithm/watch/manifest |
+| ART-002 | 合法 emit artifact | 解析成功，不要求 watch |
+| ART-003 | trace 同时包含 emitJs | 失败，指出 source union 冲突 |
+| ART-004 | emit 同时包含 watch | 失败或规范化拒绝 |
+| ART-005 | 缺少 version | 失败，不猜测版本 |
+| ART-006 | 未知 version | 失败，包含支持版本列表 |
+| ART-007 | legacy directory -> V1 | 转换结果与旧 pipeline 等价 |
+| ART-008 | legacy ops.json | 迁移期成功但产生 deprecation；删除期失败 |
+
+### Sampling
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| SMP-001 | on_write | 行为与基线相同 |
+| SMP-002 | every_nth + n=2 | 保留每第二采样点及末帧 |
+| SMP-003 | every_nth 缺 n | 使用已审阅默认值或失败，不能模糊 |
+| SMP-004 | n <= 0/非有限 | 结构化验证失败 |
+| SMP-005 | on_event/adaptive/external_loop | V1 明确拒绝，不等同 on_write |
+
+### Anchor
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| ANC-001 | 结构化 node+anchor | compiler 透传到 StageIR |
+| ANC-002 | target 不存在 | manifest diagnostic |
+| ANC-003 | anchor 不存在 | layout `anchor_missing` |
+| ANC-004 | legacy 字符串合法 | adapter 转成结构化引用 |
+| ANC-005 | legacy 字符串歧义 | adapter 失败，不猜测 |
+
+### ExportRequest 与 ResolvedExportPlan
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| EXP-001 | default 无 policy | 解析为审阅确定的默认 policy id |
+| EXP-002 | default balanced-v1 | 复现 baseline timing/limits/formats |
+| EXP-003 | default fast-preview-v1 | 使用受限尺寸、帧数和格式 |
+| EXP-004 | default quality-v1 | 使用版本化高质量参数 |
+| EXP-005 | explicit 字段完整 | 严格解析成功，不补默认值 |
+| EXP-006 | explicit 缺字段 | 验证失败 |
+| EXP-007 | explicit 数值越界/非有限 | 验证失败 |
+| EXP-008 | default 与等价 explicit | ResolvedExportPlan 深度相等 |
+| EXP-009 | 未知 policy id | 失败并列出支持的 policy |
+| EXP-010 | unsupported=error | backend 不支持时整体失败 |
+| EXP-011 | unsupported=report | 生成受支持产物并记录缺失能力 |
+| EXP-012 | policy 实现变更 | 必须使用新 policy id，旧 fixture 保持不变 |
+
+### 6.1 骨架与 TODO 测试用例
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| SKL-001 | 目标模块入口 import | 全部可加载且无循环依赖 |
+| SKL-002 | 最小 default artifact | 贯穿骨架并进入现有 pipeline |
+| SKL-003 | 请求未实现 Geometry capability | 返回明确 unsupported 与 TODO/roadmap id |
+| SKL-004 | 请求未实现 backend capability | 按 ExportRequest policy error/report |
+| SKL-005 | TODO inventory | 每个 TODO 有 owner Phase、测试和关闭条件 |
+| SKL-006 | capability registry | 已实现/未实现状态与真实 producer/consumer 一致 |
+
+## 7. Layout 迁移测试
+
+### 7.1 LayoutPlan 兼容测试
+
+每个现有 candidate kind 建立参数化用例：
+
+- `single-subject`；
+- `single-subject-centered`；
+- `subject-with-companion-left/right/top`；
+- `comparison-row/column`；
+- `multi-subject-grid/row/stack`。
+
+对每个用例同时运行 legacy candidate 和 LayoutPlan，比较 INV-003。
+
+### 7.2 Flow 迁移测试
+
+| ID | 场景 | 保护重点 |
+|---|---|---|
+| LAY-001 | row measured/unmeasured | track 分配与 fallback |
+| LAY-002 | column measured/unmeasured | min/preferred 与 gap |
+| LAY-003 | grid 1–9 nodes | 列数、rect 顺序、density |
+| LAY-004 | companion measured/unmeasured | extent 与 30% legacy fallback |
+| LAY-005 | comparison target groups | 分组、channel/space diagnostics |
+| LAY-006 | multiple subjects | candidate 集合和选择 |
+| LAY-007 | multiple overlays | stack 高度、tiny canvas |
+| LAY-008 | anchored target missing | fallback rect 与 diagnostic |
+| LAY-009 | anchored direction continuity | previous direction 粘滞 |
+| LAY-010 | macro layout switch | warning 和稳定候选选择 |
+
+### 7.3 单次 Evaluation 测试
+
+需要用 spy/counter 或纯函数边界证明：
+
+- anchored placement 每个 candidate 只执行一次；
+- diagnostics 每个 candidate 只生成一次；
+- 被选择的 rects 直接来自 LayoutEvaluation；
+- diagnostic 顺序确定；
+- 空 candidate 集合具有明确失败结果。
+
+## 8. Renderer 迁移测试
+
+### 8.1 共享 timeline
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| REN-001 | At beat | Canvas/Lottie activation 一致 |
+| REN-002 | On event 首次命中 | 两后端使用同一 activation beat |
+| REN-003 | On event 未命中 | 明确 inactive/diagnostic 语义 |
+| REN-004 | 单 Snapshot | clock 不除零，时间确定 |
+| REN-005 | Narrator action | 文本激活区间一致 |
+
+### 8.2 数据绑定
+
+- Array cell 数据；
+- scalar；
+- point/trajectory；
+- CodeListing 当前行；
+- Narrator timeline 文本；
+- 缺失 channel。
+
+共享 `readNodeData` 后，Canvas 和 Lottie 针对同一 node/frame 必须得到同一逻辑值。
+
+### 8.3 Backend capability
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| CAP-001 | rect/text/line/simple path | 两后端成功 |
+| CAP-002 | unsupported complex path | Lottie 返回 capability diagnostic，不静默丢弃 |
+| CAP-003 | macro layout change | 共享 RenderPlan 标记 cut/morph |
+| CAP-004 | local layout change | 允许稳定插值 |
+
+## 9. Component Descriptor 测试
+
+每个 built-in 组件必须通过统一参数化测试：
+
+- descriptor id 唯一；
+- registry 可发现；
+- summary/concepts/input/defaultStyle 完整；
+- measure（存在时）返回合法请求；
+- anchors 不包含非有限坐标；
+- render 只产生已声明 capability；
+- orchestrator card 从 descriptor 派生；
+- 至少关联一个 test/example。
+
+对迁移前后的 context selection 做 snapshot/differential test，确保概念检索结果没有无意变化。
+
+## 10. Integration 测试
+
+### INT-001 Legacy directory pipeline
+
+旧示例目录经 adapter 转换到 V1，完整生成 SnapshotLog、StageIR、LayoutResult、PNG/Lottie。
+
+### INT-002 V1 artifact pipeline
+
+不依赖目录推断，直接运行 ProgramArtifactV1。
+
+分别覆盖：
+
+- 低能力模型产生最小 `export: {mode:"default"}`；
+- 高能力模型产生完整 `export: {mode:"explicit", ...}`；
+- 两者进入同一 ResolvedExportPlan/RenderPlan 主线。
+
+### INT-003 Orchestrator trace generation
+
+mock Provider 返回 trace artifact，validation 与 render 成功。
+
+### INT-004 Orchestrator emit generation
+
+allowEmit=false 时拒绝；true 时在资源限制内成功。
+
+### INT-005 Diagnostic retry
+
+第一次返回无效 artifact，第二次修复；diagnostics 必须指向 V1 path/field。
+
+### INT-006 Unknown component/channel/space
+
+错误能够从底层传到 orchestrator/CLI，不被 adapter 吞掉。
+
+### INT-007 Backend partial support
+
+不支持的 DrawOp 使目标 backend 明确失败或降级，并写入结果诊断。
+
+## 11. Visual Regression
+
+### 11.1 建议产物
+
+对每个重点示例保存：
+
+```text
+fixtures/architecture-v1/<example>/
+  snapshot-summary.json
+  stage-ir.json
+  layout-results.json
+  lottie-summary.json
+  png-summary.json
+  frames/
+    first.png
+    middle.png
+    last.png
+```
+
+不建议默认提交全部 PNG 序列或完整 Lottie JSON，以免 review 噪声过大。
+
+`png-summary.json` 必须记录 frameCount、选择索引 `0 / floor((n-1)/2) / n-1`、画布尺寸、三个 PNG 的 SHA-256 和 reviewStatus。PNG 或任一结构内容更新后，对应 reviewStatus 必须重置为 pending；Phase 1 前全量 gate 必须覆盖 8 个示例的 4 个结构 JSON、PNG sidecar 和 24 张 PNG。
+
+### 11.2 比较策略
+
+- Snapshot/StageIR：结构精确比较。
+- Layout：key 精确、浮点 epsilon 比较。
+- Lottie：layer/track/timing 摘要精确比较。
+- PNG：在记录了 OS、Node、pnpm 和 canvas native 依赖版本的同一隔离环境中生成和比较；切换环境必须人工审阅差异。
+
+### 11.3 Golden 更新规则
+
+只有以下情况可更新：
+
+1. 行为变更有独立规格和 PR；
+2. PR 展示更新前后差异；
+3. 人工确认变化符合目标；
+4. 迁移 PR 不得以“新架构结果不同”为理由直接覆盖 golden。
+
+## 12. CI 门禁
+
+### 每个提交/Agent checkpoint
+
+- 定向 unit/contract tests；
+- 受影响 package build。
+
+### 每个 PR
+
+- `pnpm test`；
+- `pnpm build`；
+- 受影响 examples；
+- differential tests。
+- PR 描述包含 Roadmap、接口引用/新增、Legacy/TODO、Tests 字段。
+
+### 每个 Phase checkpoint
+
+- 全部 unit/contract/integration tests；
+- 所有 examples smoke；
+- visual regression；
+- legacy usage scan；
+- 人工架构审阅。
+- 实验分支已经形成采用/拒绝结论并完成清理。
+
+## 13. Legacy 删除验证
+
+删除每个 legacy 前必须满足：
+
+```text
+生产调用者数量 = 0
+替代路径测试 = 存在
+旧输入迁移说明 = 存在
+完整 CI = 通过
+```
+
+建议扫描项：
+
+```powershell
+rg -n "ops.json|toLegacySizeRequest|LayoutCandidate|ScoredLayoutCandidate|SpaceAdapter|GeometrySpec|RenderBackend" packages examples
+```
+
+扫描结果中允许测试或迁移文档保留历史名称，但不得有运行时生产调用者。
+
+## 14. 完成定义
+
+- [ ] 所有全局不变量通过。
+- [ ] ProgramArtifactV1 是核心 pipeline 唯一输入。
+- [ ] Layout 只有 Plan/Evaluation 主线。
+- [ ] Canvas/Lottie 使用共享 RenderPlan 语义。
+- [ ] Component descriptor 是 registry/context 的单一事实源，或经审阅明确延期。
+- [ ] 所有计划删除的 legacy 已删除。
+- [ ] stable contracts 无 dormant API。
+- [ ] CI、examples 和 visual regression 全绿。
+- [ ] 人工审阅 Architecture V1 最终产物。
+- [ ] 默认/全参数导出均通过 contract、integration 和等价性测试。
+- [ ] 所有保留 TODO 都有明确 unsupported 行为和关闭路线。
+
+## 15. 待审阅测试决策
+
+1. 当前接受锁定隔离环境的像素级 PNG golden；未来切换 Linux/CI 时必须重新审阅。
+2. 是否在迁移前引入 coverage provider 和最低阈值？
+3. Layout rect epsilon 是否采用 `1e-6`？
+4. Lottie 比较完整 JSON，还是只比较规范化摘要？本文建议摘要。
+5. 是否把 provider live test 纳入手动发布门禁，而非普通 CI？本文建议手动执行。
+6. 默认 policy 是否采用 `balanced-v1/fast-preview-v1/quality-v1` 三档？
+7. explicit 模式是否要求 `durationMs` 必填？本文建议必填。

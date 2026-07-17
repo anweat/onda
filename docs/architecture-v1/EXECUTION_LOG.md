@@ -1,0 +1,255 @@
+# Onda Architecture V1 执行与接口审计日志
+
+> 本日志按路线增量记录接口、producer/consumer、依赖方向、测试证据和停止条件。
+
+## 2026-07-15 — AV1-P0-T1 本地基线
+
+状态：首次本机证据已完成；后续阻断条件改为仓库外隔离部署验证，tag/remote/CI 延后处理。
+
+证据：
+
+- HEAD：`e5a6c713cc049e77688299482b4887847fec7c0e`，与规格行为基线一致。
+- `pnpm test`：17/17 files、175/175 tests 通过。
+- `pnpm build`：9 个 package 的 `tsc -b` 通过。
+- examples smoke：8/8 通过。
+- 本机首次运行：Windows、Node 24.14.0、pnpm 9.15.9；仅作为宿主基线。当前要求另建 Node 22 + pnpm 9.12 隔离环境验证。
+
+接口/解耦确认：
+
+- 无接口或代码变更。
+- 包依赖仍为 contracts -> leaf packages -> orchestrator -> llm/cli。
+- CodeGraph caller/impact 基线显示 `SpaceAdapter`、`GeometrySpec`、`RenderBackend`、`SamplingStrategy` 没有生产调用者，可作为 P1 stable/experimental 审计候选；在 fixture 审阅前不移动导出。
+
+停止条件：仓库没有 remote/tag，Architecture V1 文档和其他工作区内容仍未跟踪；不得宣称远端基线已冻结。
+
+## 2026-07-15 — 总体路线与子代理设计
+
+产物：
+
+- `EXECUTION_ROADMAP.md`：阶段目标、期望实现、依赖图、接口矩阵、门禁和文件所有权。
+- `AGENT_PROMPTS.md`：P0-P6 受限提示词与独立审阅模板。
+- `BASELINE_REPORT.md`：本地测试/构建/示例和环境差异。
+
+独立审阅：首次发现 5 个阻断并全部修复：
+
+1. 补回 P0-T3 完整骨架与 checkpoint；
+2. P3/P4 拆为依赖明确的 T1/T2/T3 提示；
+3. P2 类型在真实 core consumer 接线前保持 experimental；
+4. 未冻结 Sampling/error/export/descriptor schema 时代理必须停止；
+5. P5 foundation、built-ins、registry/context 切换按共享文件串行化。
+
+最终文档复审：PASS。
+
+## 2026-07-15 — AV1-P0-T2-bubble-sort
+
+状态：实现与自动验证完成；fixture 等待人工审阅，不能进入 Phase 1。
+
+变更：
+
+- 新增 CLI 包内 characterization helper/test；
+- 新增 bubble-sort 的 snapshot、StageIR、LayoutResult、Lottie summary 四份 JSON fixture；
+- 未增加 PNG，留给后续 AV1-P0-T2 slice。
+
+接口/解耦确认：
+
+| 项目 | 结论 |
+|---|---|
+| 公共接口 | 无新增、变更或删除 |
+| Helper 所有权 | CLI 包内，未从公共 index 导出 |
+| Producer | 现有 `runPipeline()` 的 PipelineResult |
+| Consumer | characterization test 与 JSON fixture |
+| 包依赖 | 无变化 |
+| 生产行为 | 无变化 |
+| Legacy/TODO | 无新增 adapter；fixture review 是 Phase 1 前门禁 |
+
+测试证据：
+
+- 初始 RED：fixture 缺失，1 failed / 1 passed。
+- 评审修复 RED：捕获 Lottie 中间 samples 缺失、unsupported summary 过弱、Layout 六位量化不等于 epsilon。
+- review lifecycle RED：捕获内容更新错误继承 `reviewed`。
+- 普通定向测试：5/5 通过。
+- `pnpm test`：18/18 files、180/180 tests 通过。
+- `pnpm build`：9 个 package 通过。
+- 独立代码复审：最终 PASS。
+
+行为护栏：
+
+- Lottie track 保存逐帧规范化 samples，不保存完整 Lottie JSON；
+- unsupported path 保存稳定 occurrence、track ids 和 sample；
+- Layout 保存有限原始浮点，递归比较绝对误差 `<= 1e-6`，结构/数组顺序/非数值精确；
+- fixture 内容更新只在 `ONDA_UPDATE_ARCH_V1_FIXTURES=1` 下发生；
+- 每次更新无条件重置 `reviewStatus: pending-manual-review`。
+
+Phase 1 review gate：
+
+```powershell
+$env:ONDA_ENFORCE_ARCH_V1_FIXTURE_REVIEW='1'
+pnpm vitest run packages/cli/src/architecture-v1-characterization.test.ts
+Remove-Item Env:ONDA_ENFORCE_ARCH_V1_FIXTURE_REVIEW
+```
+
+当前预期结果：RED，准确列出 4 个 pending fixture。只有人工审阅并把它们标记为 `reviewed` 后，该 gate 才应通过；任何后续 fixture 更新会再次重置为 pending。
+
+## 2026-07-15 — AV1-P0-T2 全场景 fixture foundation 与生成
+
+状态：实现、生成和自动回归完成；8 个场景仍为 `pending-manual-review`，Phase 1 门禁保持关闭。
+
+实现：
+
+- 建立 8-scenario 精确 selector：`ONDA_ARCH_V1_SCENARIO`；update 未指定合法 selector 时立即失败；
+- normal 模式只运行已有 fixture 目录，review gate 固定扫描全部 8 个场景并忽略 selector；
+- trace 场景继续通过 `runPipeline()`，emit 场景通过 `renderGeneration(..., { allowEmit: true })`；
+- 每个场景保存 4 个结构 JSON、`png-summary.json` 和首/中/末 3 张 PNG；
+- PNG 固定索引为 `0 / floor((frameCount - 1) / 2) / frameCount - 1`，sidecar 保存尺寸、字节数与 SHA-256；
+- normal 模式验证结构、epsilon、PNG sidecar 和完整 PNG 字节；update 使用同目录临时文件加 rename，并无条件重置 review 状态。
+
+子代理与文件所有权：
+
+- foundation 独占 characterization helper/test；独立代码审核最终 PASS；
+- 7 个生成代理各自只写一个 `fixtures/architecture-v1/<scenario>/**`，未争用共享源码；
+- 8 个场景均完成 update 8/8 与 normal 回读 8/8；每个目录均为 5 JSON + 3 PNG。
+
+接口/解耦确认：
+
+| 项目 | 结论 |
+|---|---|
+| 公共接口 | 无新增、变更或删除 |
+| Helper 所有权 | CLI 包内，未从公共 index 导出 |
+| Trace producer | `runPipeline()` 的 `PipelineResult` |
+| Emit producer | `renderGeneration()` 的 validation/render/pngFrames |
+| Consumer | characterization test、结构 fixture、PNG fixture 与 review gate |
+| 包依赖/lockfile | 无变化 |
+| 生产行为 | 无变化 |
+| Legacy/TODO | 无新增 adapter；人工 fixture review 继续阻断 Phase 1 |
+
+验证证据：
+
+- foundation RED：bubble 缺少 `png-summary.json`；更新后定向回读 8/8 通过；
+- 初始 gate RED：7 个场景缺失 + bubble pending，共聚合 61 条；
+- 全场景 normal：15/15 通过；
+- 最终 gate RED：准确聚合 40 条 pending，无 missing/invalid；selector 未缩小 gate 范围；
+- `pnpm test`：18/18 files、190/190 tests 通过；
+- `pnpm build`：9/9 package 通过；
+- foundation 独立复审：PASS，无 P0/P1/P2 findings。
+
+独立全场景审核：64/64 个产物存在，40 个 JSON metadata 均为 pending，24/24 PNG 的签名、尺寸、字节数、SHA-256 与固定帧索引全部匹配；逐张视觉检查完成。完整性审核 PASS，但人工 golden 接受仍需重点决定：`tiny-overlay` 第二行文字和底边可见裁切；bubble 指针疑似未对齐柱中心；heatmap 活动 cell 指针疑似落在矩阵边缘/间隙；function-morph 有 106 条 `too_dense` warning。
+
+残余风险：多文件 fixture 更新不是整套事务；review gate 的 PNG 哈希/完整字节保障依赖同套件场景测试先执行；字体/渲染引擎可能造成跨平台 PNG 漂移。人工审阅前不得把 metadata 改为 `reviewed`。
+
+## 2026-07-15 — AV1-P0 隔离部署终验
+
+状态：PASS；按当前决定不要求前置 Linux，仓库外隔离环境已经证明可从空依赖缓存部署。
+
+环境与证据：
+
+- Node `22.23.1`，pnpm `9.12.0`；环境位于 `C:\Users\anwea\AppData\Local\onda\envs\av1-node22`；
+- 新建清洁副本 `C:\Users\anwea\AppData\Local\Temp\onda-av1-final-20260715-145951-9403f5da`，排除 Git、node_modules、dist、coverage 和临时产物；
+- 独立空 pnpm store，`pnpm install --frozen-lockfile` 下载/安装 54/54，退出码 0；
+- `pnpm-lock.yaml` 安装前后与源仓库 SHA-256 一致：`7FD29F4D93F98677E4772893E1AD3A3FCDD01E717C6882E62D41AB8B43BAA512`；
+- 隔离副本 `pnpm test`：18/18 files、190/190 tests；`pnpm build`：9/9 packages；
+- `@napi-rs/canvas` 原生模块加载成功，32×24 PNG 探针签名有效。
+
+接口/解耦确认：验证仅发生在仓库外环境和临时副本；未修改工作区、依赖、lockfile、公共接口或包依赖方向。
+
+## 下一检查点
+
+1. 审阅 `P0_3_CONTRACT_FREEZE_PLAN.md` 中仍为 Proposed 的 D-* 决策；
+2. 由 contract-freeze integrator 单一 owner 收束决策，再由 API/security reviewer 只读复审；
+3. 所有决定 Accepted 或带 unsupported/roadmap 的 Explicitly Deferred 后，才启动 CF-2 stable/experimental 边界；
+4. 在 contract-freeze 接受前，不实现 P1 Sampling、P2 Export 或 P5 Descriptor；
+5. Architecture V1 文档、fixture 与 characterization 文件仍需纳入版本控制；tag/remote 仍需单独授权。
+
+## 2026-07-15 — Fixture 人工接受与架构实现审核
+
+状态：fixture gate 已关闭；当前实现审核为 Request changes，P0.3 contract-freeze 已准备但尚未接受。
+
+Fixture 接受：
+
+- 用户确认继续架构重构，将 tiny-overlay 裁切、bubble/heatmap 指针对齐和 function-morph `too_dense` 视为已知布局基线；
+- 40/40 metadata 从 `pending-manual-review` 改为 `reviewed`，未修改任何结构数据或 PNG；
+- `ONDA_ENFORCE_ARCH_V1_FIXTURE_REVIEW=1`：15/15 通过；
+- 随后 `pnpm test`：18/18 files、190/190 tests；`pnpm build`：9/9 packages。
+
+三路架构只读审核结论：
+
+- contracts/public surface：dormant stable API、Sampling silent fallback、diagnostic 信息丢失、legacy anchor 边界和 export timing 未冻结；
+- execution flow：CLI/orchestrator 双重 owner、emit 目录不能重放、backend/ffmpeg 伪成功；
+- internal boundaries：Layout 重复 evaluation、Canvas/Lottie 语义重复、registry/cards 多事实源。
+
+Critical 安全结论：`packages/interpreter/src/emit.ts` 使用 `node:vm` 在主进程执行 LLM 生成脚本，不能作为安全沙箱。Architecture V1 capability 中 emit 必须保持 unsupported，直至独立低权限进程、资源/文件系统/网络限制及滥用测试完成。
+
+准备产物：
+
+- `ARCHITECTURE_IMPLEMENTATION_REVIEW.md`：findings、接口矩阵和审核门禁；
+- `P0_3_CONTRACT_FREEZE_PLAN.md`：非协商项、建议契约、未决 D-* 和执行拆分；
+- `AGENT_PROMPTS.md`：新增 contract-freeze integrator、API reviewer 和 security reviewer 提示词。
+
+下一门禁：只允许整合并接受 contract-freeze decision record；在所有 D-* 决策接受或显式延期前，不启动生产实现代理。
+
+Contract-freeze 准备稿复审：
+
+- 第一轮发现 executor owner、legacy replay、emit ambient authority 和逐格式 publish 状态缺失；
+- 第二轮发现 D-* 状态不可机械核验、Sampling 稳定性过早、Program 切片跨三包；
+- 后续修订建立 30+ 项 decision registry、execution/publish 分层、legacy ops transitional port、三阶段 limits、路径安全、descriptor capability、精确 Program stacked slices；
+- 最终 API/接口 reviewer：PASS，可提交用户选择；
+- 最终 security/runtime reviewer：PASS，emit 仍保持 unsupported；
+- 最终 task/DAG reviewer：PASS，PROG-1 contracts -> PROG-2 orchestrator -> PROG-3 CLI 的文件所有权和依赖顺序一致。
+
+当前状态：用户于 2026-07-15 接受推荐 decision package；30 项 Accepted，`D-CLK-001` 作为 behavior debt Deferred 到 `AV1-P4-UNIFIED-CLOCK`。Checkpoint CF-A PASS，现按 DAG 启动 CF-2；尚未启动 CF-3、Program、Sampling、Export 或 Descriptor 生产迁移。
+
+## 2026-07-15 — CF-2 stable/experimental contract boundary
+
+状态：PASS；CF-2 完成，允许同一 contracts owner 串行进入 CF-3。
+
+实现与接口确认：
+
+- `@onda/contracts` 新增显式 package exports，仅公开根入口和 `./experimental`，未声明深路径由 Node 返回 `ERR_PACKAGE_PATH_NOT_EXPORTED`；
+- 无生产 consumer 的 `DataAssertion`、`SpaceAdapter`、`Frame`、`RenderBackend`、`GeometrySpec`、`GeoShape` 从 stable 根入口移至 experimental；stable 根不回导 experimental；
+- experimental 只以 type-only 方向依赖 stable，依赖方向为 `experimental -> stable`，没有循环或运行时耦合；
+- 保留现有 `WatchConfig`/Sampling/`SpaceNode`/`Diagnostic`/`RenderResult` 的字段级 legacy surface，避免与 orchestrator schema 和 `GeneratedOndaProgram` 不一致；这些字段必须在 versioned `WatchConfigV1`/`ManifestV1`/`DiagnosticCodeV1` 建立真实 consumer 时按 D-STAB-002 收窄，不视为新的 V1 stable 能力；
+- breaking surface：外部代码若直接从 `@onda/contracts` 导入上述 6 个无 consumer 草案类型，需改为 `@onda/contracts/experimental`；仓库内 CodeGraph impact 未发现此类 consumer，不提供 deprecated root alias。
+
+TDD 与验证：
+
+- RED：contracts build 因缺少 experimental 模块、stable 负向导出守卫未生效而失败；定向 Vitest 因缺少 exports map 失败；
+- GREEN：包自引用正向/负向类型守卫覆盖 9 个 experimental 类型，完整锁定 `types/import/default` targets，两个公开入口可解析，未声明深路径被拒绝；
+- `pnpm --filter @onda/contracts build`：PASS；定向 Vitest：1 file / 2 tests PASS；
+- 最终仓库回归：19/19 test files、192/192 tests PASS；9/9 packages build PASS；
+- 独立 surface/consumer reviewer：PASS；独立 contract-test reviewer：PASS。
+
+范围确认：未修改 interpreter、layout、renderer、orchestrator 或 CLI 逻辑；未改变布局、fixture、emit 安全状态、Sampling 运行行为或默认 pipeline。下一步只能执行 CF-3 diagnostic/capability，完成后进入 Checkpoint CF-B。
+
+## 2026-07-17 — CF-3 启动前自动 checkpoint 审核
+
+状态：路线门禁修正后 PASS，可启动 contracts-only CF-3。
+
+两路只读审核发现原路线同时要求“CF-3 已有真实 runtime inventory consumer”和“首个 orchestrator executor 在 CF-B 后 PROG-2”，且 CF-3 文件范围限定为 contracts；三者无法同时成立。采用保持 DAG 的修正方案：
+
+- CF-3 只建立 experimental Diagnostic/Result/Capability contract、运行时不变量 helper、首批 capability ID 和 unsupported metadata 约束；
+- CF-B 只审核契约、隔离和不变量，不宣称 production facts/consumer 已接线；
+- PROG-2 orchestrator executor 是首个真实 runtime consumer；backend/adapter 在各自后续切片提供 facts；CLI 只呈现；
+- 不在 contracts 硬编码 emit、geometry2d、general path 或 ffmpeg 的环境事实，不猜测尚未冻结的 roadmapId 映射；
+- emit spy/无产物污染、general-path/ffmpeg failed、partial publish/rollback 测试随 PROG-2、renderer、CLI 切片执行。
+
+## 2026-07-17 — CF-3 diagnostic/capability 与 Checkpoint CF-B
+
+状态：PASS；CF-3 完成，Checkpoint CF-B 经 API/architecture、test、security/dependency 三路自动审核全部 PASS。下一切片为 PROG-1 contracts experimental artifact/parser/resolver。
+
+实现与接口：
+
+- 新增 experimental `DiagnosticV1`、23 项 `DiagnosticCodeV1`、code-specific required details/source、segment-array path、`ResultV1<T>`；现有 layout `Diagnostic` 与 orchestrator `GenerationDiagnostic` 均未迁移或 alias；
+- `okResultV1`/`failedResultV1` 在唯一构造路径检查 success 只能 warning、failure 必须 error；`sortDiagnosticsV1` 按 source/path/code 做 locale-independent 稳定排序，同 code/path 不去重；
+- 新增冻结的 5 项 `CapabilityIdV1`、完整 mapped inventory、requirement/assessment/result DTO、unsupported closure metadata 与 diagnostic factory；
+- capability producer 按 ID 精确绑定：emit-adapter、space-adapter、renderer、export-adapter；orchestrator 不生产 facts；
+- `AV1_SMP_UNSUPPORTED_STRATEGY`、`AV1_CAP_UNSUPPORTED`、`AV1_EMIT_ISOLATION_REQUIRED`、`AV1_FORMAT_UNSUPPORTED` 在类型层强制 `roadmapId`；emit factory 固定产生 isolation-required 与 `sandboxPolicyRequired:true`；
+- contracts 不包含当前环境的 supported/unsupported facts，也不导入 emitter、renderer、CLI、orchestrator、文件系统或进程 API；stable 根入口不回导 V1 experimental 类型和值。
+
+TDD 与门禁证据：
+
+- RED：contracts build 因 13 个缺失 experimental 导出和未生效负向守卫失败；专属 Vitest 6 项中 4 项失败；
+- 首轮 review 发现 producer union 过宽、unsupported roadmap 可绕过、inventory/source/value 隔离测试不足；补负向 compile guards 后 build 再次 RED，再以逐 ID owner mapping、conditional roadmap、完整 synthetic inventory 和跨 source 排序修复；
+- 定向：`pnpm --filter @onda/contracts build` PASS；public-surface + diagnostic-capability 2 files / 8 tests PASS；
+- 全量：20/20 test files、198/198 tests PASS；9/9 packages build PASS；
+- API/architecture reviewer：PASS；contract-test reviewer：PASS；security/dependency reviewer：PASS；`git diff --check` PASS。
+
+延期且未误宣称完成：production backend/adapter facts、PROG-2 runtime consumer、emit spy/无产物污染、general-path/ffmpeg failed、逐格式 partial publish/rollback、相对逻辑路径 producer validation。用户已授权后续 Checkpoint 自动审核，并在测试/构建/review 收束后自动原子提交。
