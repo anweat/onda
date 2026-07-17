@@ -68,3 +68,5 @@ export * from "./experimental/sampling-v1.js";
 export * from "./experimental/anchor-v1.js";
 export * from "./experimental/watch-v1.js";
 export * from "./experimental/manifest-v1.js";
+export * from "./experimental/export-v1.js";
+export * from "./experimental/program-v1.js";
