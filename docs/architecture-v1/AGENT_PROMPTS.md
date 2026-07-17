@@ -266,6 +266,50 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 验收：SMP-001..017；experimental 可导入、stable 不可导入；无 dormant stable export。
 ```
 
+## 4.3 AV1-P0-T3-watch-v1：Watch deep schema 代理
+
+```text
+路线编号：AV1-P0-T3-watch-v1
+目标：依据 DEEP_SCHEMA_EXTENSION_DECISIONS.md，以 TDD 建立最小严格 WatchConfigV1 experimental parser；不迁移生产 interpreter。
+允许修改：contracts experimental watch 类型/parser、diagnostic code/details、专属 test、experimental barrel；最多 4 个主要文件。
+禁止修改：stable root、legacy WatchConfig、interpreter/manifest/layout/renderer、fixture、模块 registry、3D/projection 实现。
+
+前置：SamplingSpecV1、AnchorRefV1 与 deep-schema 决策已 PASS；与其他 contracts 切片串行。
+
+任务：
+1. 先写 WAT-001..020 RED；再实现 strict own-field parser。
+2. variables 先解析为 fresh declaredChannels，再调用 parseSamplingSpecV1；保持 channel 与 target 顺序。
+3. identity 仅 by_value/by_index；x/y both-or-neither 且引用已声明 channel；scope 出现时 entry 必填非空。
+4. 排除 component/into/label/highlight_on/assertions；不得为了未来加入 extension/asset/params dormant 字段。
+5. 输入错误返回 ResultV1 与稳定 segment path；不抛裸异常、不修改输入、不从 stable 导出。
+
+验收：WAT-001..020、contracts build、experimental/stable surface guards、全量 test/build、API/test 双审 PASS。
+```
+
+## 4.4 AV1-P0-T3-manifest-v1：Manifest deep schema 代理
+
+```text
+路线编号：AV1-P0-T3-manifest-v1
+目标：在 WatchConfigV1 PASS 后建立最小严格 ManifestV1 experimental parser，并复现当前已消费的默认与 Say-only 行为。
+允许修改：contracts experimental manifest 类型/parser、必要 diagnostic、专属 test、experimental barrel；最多 4 个主要文件。
+禁止修改：legacy manifest compiler、renderer、layout、interpreter、stable root、真实 module/projection registry。
+
+任务：严格实现 DEEP_SCHEMA_EXTENSION_DECISIONS.md 第 2.2 节；bind 只接受 direct channel；role 只接受结构化 AnchorRefV1；style 只接受 JSON-safe dictionary；space 只允许 pixel/cartesian2d 与 xRange/yRange；script 只允许 say/args.text。所有层级拒绝未知 own 字段。
+
+扩展约束：未来原生 fields/variants 走 parse-equivalence gate；module import/check/map 和 projection/FOV 仍为 private 文档约束。无真实 producer/consumer 时不得创建或导出 ModuleRefV1、ProjectionModulePort 或全 unsupported 空实现。
+
+验收：MFT-001..016、默认值等价、unknown/legacy negative matrix、experimental/stable surface guards、全量 test/build、API/test 双审 PASS。
+```
+
+## 4.5 deep-schema checkpoint 只读复审代理
+
+```text
+只读审阅，不修改文件。核验 WatchConfigV1/ManifestV1 是否只包含当前真实消费字段，未知字段是否在每个嵌套层失败，legacy glue 是否留在所属 adapter，旧 V1 输入是否 parse-equivalent。
+核验未来路径：原生迭代为 additive field/variant；模块自有 import/check/map/interpreter mapping；core 只分发标准 Result；custom check 不能绕过 core shape/security；3D/多维投影由空间模块输出 x/y，camera/FOV/view 属 projection context。
+任何无 consumer 的 ExtensionRef/Projection port 导出、中央解释器 mapping、开放 config/args 或 silent fallback 均为 Request changes。
+输出 Critical/Important/Suggestion、接口/依赖矩阵、PASS | Request changes。
+```
+
 ## 5. AV1-P0-T3-PROG-1：ProgramArtifact/Export experimental 代理
 
 ```text
@@ -274,7 +318,7 @@ CF-B 只审核 CF-3 experimental contract 和依赖隔离，不得把 contract t
 允许修改：contracts experimental 的 program/export/parser/resolver、专属 contract test 与 experimental barrel；最多 4 个主要文件。
 禁止修改：renderer timing 常量、CLI pipeline 的文件读取/执行逻辑、provider schema。
 
-启动门禁：SamplingSpecV1、AnchorRefV1 experimental contract 已通过；ManifestV1/WatchConfigV1 深层字段表、完整 ART/EXP diagnostic code/source/details/path/roadmap 映射、export 数值边界/format 顺序与重复规则、MP4 discriminated union、ART/EXP 测试归属已通过自动 checkpoint。任一缺失则 Request changes，不得写 parser。
+启动门禁：SamplingSpecV1、AnchorRefV1、WatchConfigV1、ManifestV1 experimental contract 已通过；deep-schema checkpoint、完整 ART/EXP diagnostic code/source/details/path/roadmap 映射、export 数值边界/format 顺序与重复规则、MP4 discriminated union、ART/EXP 测试归属已通过自动 checkpoint。任一缺失则 Request changes，不得写 parser。
 
 接口要求：
 - version 必须为 "1"；

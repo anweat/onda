@@ -200,6 +200,48 @@ Architecture V1 当前的阻断环境收敛为仓库外独立环境中的 Node 2
 
 本切片只公开 `parseAnchorRefV1(input,{path?})`，只验证严格 own-object shape 和非空字符串。它不接收 declared nodes/registry/snapshot context，不验证存在性，不接受 string shorthand，不拆点、不补默认 anchor、不 trim 或修改标识符，也不接入现有 manifest `parseAnchorRef`。
 
+### WatchConfigV1
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| WAT-001 | 最小 variables + on_write | 成功；channel 顺序不变，identity/targets 默认不物化 |
+| WAT-002 | null/数组/primitive root | `AV1_WATCH_VALUE_INVALID`，path 指向 watch 根 |
+| WAT-003 | variables/sampling 缺失 | `AV1_WATCH_FIELD_REQUIRED`，固定先 variables 后 sampling |
+| WAT-004 | variables 非对象/空对象 | `AV1_WATCH_VALUE_INVALID`；不得补默认 channel |
+| WAT-005 | channel 空/纯空白/顺序 | invalid 使用 `AV1_WATCH_CHANNEL_INVALID`；合法值原样保序、不 trim |
+| WAT-006 | binding 非 object/数组/null | `AV1_WATCH_VALUE_INVALID`，path 指向 channel |
+| WAT-007 | watch/binding/scope unknown own field | `AV1_WATCH_FIELD_UNKNOWN`，覆盖 legacy 字段并列出对应 allowedFields |
+| WAT-008 | inherited required/unknown/binding 字段 | 不算 own、不进入 declaredChannels 或结果 |
+| WAT-009 | identity 缺失/by_value/by_index/非法 | 合法值原样；缺失不物化；非法 value-invalid，不降级 |
+| WAT-010 | 只有 x 或只有 y | `AV1_WATCH_FIELD_REQUIRED` + `requiredWith`，不忽略 point binding |
+| WAT-011 | x/y 非字符串/空/纯空白 | `AV1_WATCH_VALUE_INVALID`，path 指向具体 field |
+| WAT-012 | x/y 引用未声明 channel | `AV1_WATCH_BINDING_REF_UNKNOWN`，path 指向具体 field |
+| WAT-013 | 合法 point binding | 原样保留、fresh output；不擅自禁止 self-reference 或 x===y |
+| WAT-014 | scope 缺失/合法 entry | 缺失成功且不物化 global；合法 entry 原样保留 |
+| WAT-015 | scope shape/entry/unknown | 非对象、缺 entry、invalid entry、unknown 分别产生精确诊断 |
+| WAT-016 | sampling target 命中 channel | variables 先解析；合法引用成功且 channel 不排序 |
+| WAT-017 | sampling invalid/duplicate/unsupported | 原样透传 SMP code/path/details/roadmap，不重映射 |
+| WAT-018 | 多错误、纯度、确定性 | 固定解析顺序/首错；冻结输入不修改；所有输出为新引用 |
+| WAT-019 | experimental/stable/type surface | stable 负向 import；excess-field guard 拒绝 legacy 字段 |
+| WAT-020 | extension/module/import/check/validator 字段 | 当前均 unknown；不得把未来预留误当已实现能力 |
+
+`parseWatchConfigV1(input,{path?})` 只建立 experimental 数据边界；它不调用 interpreter，不注册模块映射，不实现 extension/projection，也不把 `identity`/global 默认值写回结果。诊断映射固定为 `AV1_WATCH_FIELD_REQUIRED`、`AV1_WATCH_FIELD_UNKNOWN`、`AV1_WATCH_VALUE_INVALID`、`AV1_WATCH_CHANNEL_INVALID`、`AV1_WATCH_BINDING_REF_UNKNOWN`；Sampling 子树继续使用 SMP code，禁止包装后丢失 path/details/roadmap。后续 runtime consumer slice 必须增加 V1 adapter -> 当前 trace 的 by_value/by_index、point、scope/global、on_write/every_nth 差分测试；纯 contracts test 不得冒充已接线。
+
+### Deep-schema 演进与模块边界
+
+| ID | 场景 | 预期 |
+|---|---|---|
+| EVO-001 | 旧 V1 输入在新增 optional field 后重解析 | 规范结果深度等价 |
+| EVO-002 | 新原生 union variant | 有 producer/consumer/diagnostic；旧 variant 语义不变 |
+| EVO-003 | 改变默认/必填/既有含义或新增 blocking error 收窄旧合法输入 | 必须使用新 version/policy，不原地修改 validator |
+| EVO-004 | CodeGraph impact | 所有直接/间接 consumer 均列入验证矩阵 |
+| EVO-005 | stable promotion | compile guard 证明无 dormant export |
+| EVO-006 | fixture/default output 变化 | 自动停止并回到人工 checkpoint |
+| MOD-001..008 | 首个 module envelope/import/check/map | 模块自有 mapping；core 分发；unknown/version/check 错误显式；无 silent fallback |
+| PRJ-001..008 | 首个 3D/多维 projection | 模块自有 config/check/project；viewport/camera/FOV/view 明确；输出 x/y；裁剪/unsupported 可诊断 |
+
+MOD/PRJ 目前是未来 vertical slice 的验收占位，不得用纯类型、空 registry 或全 unsupported 实现宣称通过。
+
 ### ExportRequest 与 ResolvedExportPlan
 
 | ID | 场景 | 预期 |

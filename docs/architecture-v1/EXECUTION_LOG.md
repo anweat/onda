@@ -281,3 +281,18 @@ Targeted amendment 状态：PASS。补齐 ART/export required/unknown/invalid/po
 状态：规格补齐后 PASS，允许进入 RED。CodeGraph 确认当前 manifest 私有 `parseAnchorRef` 仍解析 legacy string 并补 default；本切片禁止导入或修改它。两路 preflight 发现旧 ANC-001..005 与 prompt 归属冲突、`AV1_ANC_REF_INVALID {node,anchor}` 无法表达 shape 错误；现已冻结 ANC-001/005..008 为 experimental parser，ANC-002..004 为后续 manifest/layout，ANC-009..012 为 PROG-3，并新增 required/unknown/value-invalid diagnostics。parser 不验证 node/anchor existence，不接 manifest/layout/registry，不接受 legacy string。
 
 实现状态：PASS。RED 阶段 contracts build 因缺少 Anchor exports 失败，Anchor runtime 10 项中 9 项失败；GREEN 后实现 strict own `{node,anchor}` parser、fresh output、segment paths 与 required/unknown/value/ref diagnostics。首轮 review 要求补空/空白字段对称覆盖、inherited unknown success guard，并关闭 legacy 无点字符串“补 default/空 anchor 失败”的文档冲突；按 accepted D-ANC-002 统一为 PROG-3 无点失败。最终 API/architecture 与 test reviewer 均 PASS；定向 contracts build、4 files/27 tests、`git diff --check` PASS；全量 22/22 files、217/217 tests、9/9 package build PASS。现有 manifest/compiler/layout/StageIR 行为未变，Anchor 仍为 experimental-only。
+
+## 2026-07-17 — Deep-schema 人工决策收束与自动 checkpoint
+
+状态：PASS；用户逐项确认的 1–10 条决策已登记为 D-DSC-001..004，无剩余人工选择。下一切片为 WatchConfigV1 experimental parser。
+
+冻结结论：
+
+- Watch/Manifest 只保留当前真实消费字段，排除 legacy 无用字段；必要 glue 只能位于所属 adapter/module；
+- 原生迭代采用 additive field/variant 与旧 V1 parse-equivalence gate；收窄既有合法输入的 blocking error 必须新 version/policy；
+- 模块拥有 import/check/map/interpreter binding plan；composition root 每次 execution 显式构造 immutable registry snapshot，core 不保存中央映射定义或全局注册；
+- custom hook 必须纯、确定、无 I/O/ambient state，异常或非法结果由 core 归一化为稳定失败；
+- 几何/3D/多维投影在模块内输出 versioned NDC x/y；camera 使用 orthographic/perspective union 并冻结 FOV/near/far/view basis 门禁；无真实 adapter 前不导出 dormant port；
+- 组件未来 params/style schema/逻辑 asset index 由 descriptor/module 拥有，不以 open config、style 逃生口或绝对路径预埋。
+
+Watch 实现输入已冻结为 WAT-001..020、5 类 parser diagnostic 和 A-G 固定解析顺序；Sampling 子树 diagnostics 原样透传。两路最终只读复审分别覆盖 extension/projection/native evolution 与 Watch/parser/test surface，均 PASS；`git diff --check` PASS。该 checkpoint 只冻结文档和提示词，不宣称 module registry、projection、Watch/Manifest runtime consumer 已接线。

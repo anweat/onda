@@ -34,6 +34,10 @@ CF-1 只有在以下条件同时成立时通过：
 | D-SEC-003 | Accepted | 现有 `--allow-emit` 仅为 unsafe/local-only transitional；不计入部署能力，不可由 V1 executor 调用。 | 当前行为兼容 | SEC-EMIT-004；P6 close |
 | D-ART-001 | Accepted | `ProgramArtifactV1.version` 精确为 `"1"`，严格 trace/emit source union，export 必填，边界 parser 返回 Result。 | Target `5.1 | ART-001..008 |
 | D-ART-002 | Accepted | 拒绝未知顶层/source/export 字段；Manifest style extension 继续作为显式扩展字典。该决定不等于 `ManifestV1`/`WatchConfigV1` 深层 schema 已冻结。 | 边界严格性/兼容 | ART-009..012 |
+| D-DSC-001 | Accepted | `WatchConfigV1`/`ManifestV1` 采用已消费字段的最小严格 schema；无用 legacy 字段排除，必要兼容 glue 只留在所属模块。 | 用户逐项确认，2026-07-17；`DEEP_SCHEMA_EXTENSION_DECISIONS.md` | WAT-001..020；MFT-001..016 |
+| D-DSC-002 | Accepted | 原生迭代只做可加式字段/variant；改变既有含义、默认或必填性必须使用新 version/policy，并通过旧 V1 parse-equivalence 与 impact gate。 | 用户逐项确认，2026-07-17 | EVO-001..006 |
+| D-DSC-003 | Accepted | 扩展模块自有 import/check/map 与解释器映射；core 只按显式 module/version envelope 分发和合并标准 Result，不保存中央解释器映射。 | 用户逐项确认，2026-07-17 | MOD-001..008；首个真实模块切片关闭 |
+| D-DSC-004 | Accepted | 未来几何/3D/多维由空间模块投影到 x/y；projection context 预留 viewport/camera/FOV/view 参数，但无真实 adapter 前只作 private 文档约束。 | 用户逐项确认，2026-07-17 | PRJ-001..008；首个 3D/多维 adapter 切片关闭 |
 | D-OWN-001 | Accepted | 唯一纯内存 executor 归 `@onda/orchestrator`，目标模块 `packages/orchestrator/src/execute.ts`；禁止 fs、provider、CLI 依赖。 | I-001 | OWN-001..004 |
 | D-LEG-001 | Accepted | legacy directory 文件矩阵、program.json 优先级、冲突、缺失、debug mirror 与 P6 删除条件按 `4 冻结。 | I-002 | LEG-001..012 |
 | D-LEG-002 | Accepted | 无 version 的现有 `program.json` 由 legacy adapter 识别并迁移；unknown version 仍 hard fail。 | 现有 generate 兼容 | LEG-013..016 |
@@ -447,7 +451,9 @@ CF-1 decision integrator（docs only，最多 4 个明确文档）
   -> CF-B targeted amendment（export policy diagnostic；contracts owner）
   -> Sampling experimental contract（contracts owner）
   -> Anchor experimental contract（contracts owner；不宣称 stable/consumer 已接线）
-  -> ManifestV1/WatchConfigV1 deep-schema freeze（docs/checkpoint）
+  -> WatchConfigV1 deep-schema experimental parser（contracts owner）
+  -> ManifestV1 deep-schema experimental parser（contracts owner）
+  -> deep-schema checkpoint（含 native-evolution/module/projection review）
   -> PROG-1 contracts experimental artifact/parser/resolver（contracts owner，<=4 files）
   -> PROG-2 orchestrator executor + legacy-ops port（orchestrator owner，<=4 files）
   -> PROG-3 CLI legacy-directory adapter producer（CLI owner，2 files）
@@ -463,7 +469,7 @@ Checkpoint CF-B 只证明 CF-3 experimental contract、Result/Diagnostic 不变�
 
 Sampling/Anchor 先只建立 experimental 边界 contract，避免 legacy `WatchConfig`、string anchor 或 `geometry2d` 泄漏进 ProgramArtifact。Anchor 的真实 manifest/layout producer-consumer 接线仍留在 Wave 2，并只消费 PROG-3 转换后的结构化 ref；这两个阶段不再互相作为前置，消除原 DAG 环。
 
-PROG-1 文件候选：`contracts/src/experimental/program-v1.ts`、`contracts/src/experimental/export-v1.ts`、专属 parser/resolver test、experimental barrel。PROG-1 的启动条件增加：`ManifestV1`/`WatchConfigV1` 深层字段表、export 数值边界、format 重复/顺序规则、MP4 union 与 ART/EXP 测试归属全部冻结。PROG-2 文件候选：`orchestrator/src/execute.ts`、`legacy-ops.ts`、`execute.test.ts`、`orchestrator/src/index.ts`；它先定义真实 Program consumer、`LegacyOpsExecutionRequest` 和 `executeLegacyOpsRequest`。PROG-3 文件候选：`cli/src/legacy-directory-v1.ts` 及其 test，同时把 legacy anchor/ops 解析放在该 adapter。三个 stacked slices 串行；PROG-1 保持 experimental，PROG-2 提供真实 consumer，PROG-3 提供真实 CLI producer。stable promotion 留到 Wave 2，且必须以 PROG-1/2/3 全部通过为前置。
+PROG-1 文件候选：`contracts/src/experimental/program-v1.ts`、`contracts/src/experimental/export-v1.ts`、专属 parser/resolver test、experimental barrel。PROG-1 的启动条件增加：`ManifestV1`/`WatchConfigV1` 深层字段表和 parser、export 数值边界、format 重复/顺序规则、MP4 union 与 ART/EXP 测试归属全部冻结。Deep schema 的 exact shape、模块扩展、custom check 与 projection ownership 以 `DEEP_SCHEMA_EXTENSION_DECISIONS.md` 为准；文档级运行时 port 不算已实现 API。PROG-2 文件候选：`orchestrator/src/execute.ts`、`legacy-ops.ts`、`execute.test.ts`、`orchestrator/src/index.ts`；它先定义真实 Program consumer、`LegacyOpsExecutionRequest` 和 `executeLegacyOpsRequest`。PROG-3 文件候选：`cli/src/legacy-directory-v1.ts` 及其 test，同时把 legacy anchor/ops 解析放在该 adapter。三个 stacked slices 串行；PROG-1 保持 experimental，PROG-2 提供真实 consumer，PROG-3 提供真实 CLI producer。stable promotion 留到 Wave 2，且必须以 PROG-1/2/3 全部通过为前置。
 
 Checkpoint CF-B PASS 后先执行上述 targeted amendment 与 Sampling/Anchor experimental prerequisites；Program deep-schema checkpoint PASS 后才能启动 ProgramArtifact vertical slice。只有 ProgramArtifact slice 合并后，Layout private compatibility skeleton 与 Renderer timeline inventory 才可按包并行；本波不创建 dormant RenderPlan，完整 RenderPlan 在 P4 由 producer/两个 backend consumer 同切片接线。
 

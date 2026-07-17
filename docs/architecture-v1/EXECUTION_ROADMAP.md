@@ -131,13 +131,16 @@ Remove-Item Env:ONDA_ENFORCE_ARCH_V1_FIXTURE_REVIEW
 1. `CF-1 contract-freeze`：文档整合 -> API/security 只读复审 -> 用户接受 -> Checkpoint CF-A；
 2. `CF-2 stable/experimental`：唯一 contracts owner 建立 exports 与 compile-time 边界；
 3. `CF-3 diagnostic/capability`：依赖 CF-2，由同一 contracts owner 串行冻结 experimental contract、不变量与 unsupported 形状 -> Checkpoint CF-B；首个真实 runtime consumer 属 CF-B 后的 PROG-2 orchestrator executor；
-4. `PROG-1`：contracts experimental artifact/parser/resolver（最多 4 文件）；
-5. `PROG-2`：orchestrator 唯一 executor consumer与 legacy-ops port（最多 4 文件）；
-6. `PROG-3`：CLI legacy-directory adapter producer（2 文件）；三个 program stacked slices 串行且暂不提升 stable；
-7. PROG-3 合并后，`AV1-P0-T3-layout` private compatibility skeleton 与 `AV1-P0-T3-render` timeline inventory 可按包并行；
-8. Checkpoint P0.3-Skeleton：layout/renderer 差分、unsupported contract、全量 test/build、所有权表与独立 review；
-9. `AV1-P0-T3-descriptor`：先接 registry consumer，再串行接 context consumer；
-10. `AV1-P0-T3-skeleton-test`：最小主线 import、unsupported、TODO inventory contract tests。
+4. `WatchConfigV1`：先冻结并实现最小 experimental parser；排除无用 legacy 字段；
+5. `ManifestV1`：随后冻结并实现最小 experimental parser；扩展/投影按模块所有权门禁，不预埋 dormant stable API；
+6. deep-schema checkpoint：旧 V1 parse-equivalence、module-owned import/check/map、projection/FOV ownership 与双审；
+7. `PROG-1`：contracts experimental artifact/parser/resolver（最多 4 文件）；
+8. `PROG-2`：orchestrator 唯一 executor consumer与 legacy-ops port（最多 4 文件）；
+9. `PROG-3`：CLI legacy-directory adapter producer（2 文件）；三个 program stacked slices 串行且暂不提升 stable；
+10. PROG-3 合并后，`AV1-P0-T3-layout` private compatibility skeleton 与 `AV1-P0-T3-render` timeline inventory 可按包并行；
+11. Checkpoint P0.3-Skeleton：layout/renderer 差分、unsupported contract、全量 test/build、所有权表与独立 review；
+12. `AV1-P0-T3-descriptor`：先接 registry consumer，再串行接 context consumer；
+13. `AV1-P0-T3-skeleton-test`：最小主线 import、unsupported、TODO inventory contract tests。
 
 P0.3 render 切片不创建 dormant `RenderPlan`；完整 private RenderPlan 在 P4 由 planner producer 与两个 backend consumer 同切片接线。
 
@@ -299,7 +302,7 @@ Phase 0.3 设计冻结至少必须明确：
 ### Wave 1.5：完整骨架（先串行冻结、再按包有限并行）
 
 - CF-1 接受后，由同一 contracts owner 串行完成 CF-2 stable/experimental 与 CF-3 capability/error；
-- Checkpoint CF-B 后先完成 export-policy diagnostic targeted amendment、Sampling/Anchor experimental prerequisites 与 ManifestV1/WatchConfigV1 deep-schema checkpoint；之后再串行完成 PROG-1 contracts experimental、PROG-2 orchestrator executor/legacy port、PROG-3 CLI adapter；每项 2–4 个主要文件；
+- Checkpoint CF-B 后先完成 export-policy diagnostic targeted amendment、Sampling/Anchor experimental prerequisites、WatchConfigV1 parser、ManifestV1 parser 与 deep-schema checkpoint；之后再串行完成 PROG-1 contracts experimental、PROG-2 orchestrator executor/legacy port、PROG-3 CLI adapter；每项 2–4 个主要文件；
 - PROG-3 合并后，layout private compatibility skeleton 与 renderer timeline inventory 才可并行，且禁止修改 contracts；
 - Checkpoint P0.3-Skeleton 汇合两包差分、unsupported contract、全量 test/build 和独立 review；
 - descriptor 骨架只有在 registry capability consumer 已定义后落地；
@@ -337,7 +340,7 @@ descriptor 契约、registry 派生机制和 context generator 先串行锁定�
 | CF-3 diagnostic/capability | CF-B PASS | experimental Diagnostic/Result/Capability contract 与不变量完成；20/20 files、198/198 tests、9/9 build；API/test/security 三路复审 PASS；runtime consumer 保持在 PROG-2 |
 | 远端 CI | 延后 | 不阻断当前 Phase 0/1；在收口/发布准备阶段补齐 |
 
-因此当前允许继续：PROG-1 自动 preflight 已判定 Request changes；先完成 CF-B targeted diagnostic amendment，再按单一 contracts owner 串行执行 Sampling、Anchor experimental prerequisites 与 deep-schema checkpoint。当前不应执行：在 deep schema 与 export exact rules 冻结前写 PROG-1 parser、越过 PROG-1 启动 PROG-2/PROG-3、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
+因此当前允许继续：Sampling/Anchor 与 targeted amendment 已 PASS；用户已接受 deep-schema 扩展约束，按单一 contracts owner 先实现 WatchConfigV1，再实现 ManifestV1 并执行 checkpoint。当前不应执行：在两个 deep-schema parser 与 export exact rules 通过前写 PROG-1 parser、把文档级 module/projection port 导出为 dormant API、越过 PROG-1 启动 PROG-2/PROG-3、删除 legacy、把 emit 标为 supported、切换公共默认入口、创建/推送 tag、覆盖 golden。
 
 ## 10. 完成定义
 
