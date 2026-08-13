@@ -7,3 +7,7 @@ dist/
 runs/*
 !runs/.gitignore
 *.log
+
+# Local tooling state (never commit)
+.understand-anything/
+.claude/

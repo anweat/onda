@@ -102,4 +102,24 @@ describe("compileManifest", () => {
       }),
     ).toThrow(ManifestCompileError);
   });
+
+  it("preserves the legacy empty bind as an undefined channel", () => {
+    const stage = compileManifest({
+      items: [{ id: "shape", kind: "shape", role: "subject", bind: "" }],
+    });
+
+    expect(stage.nodes[0]).toHaveProperty("channel", undefined);
+  });
+
+  it("preserves empty legacy companion and comparison refs without a target field", () => {
+    const stage = compileManifest({
+      items: [
+        { id: "companion", kind: "shape", role: { companion: "" } },
+        { id: "comparison", kind: "shape", role: { comparison: "" } },
+      ],
+    });
+
+    expect(stage.nodes[0]).not.toHaveProperty("target");
+    expect(stage.nodes[1]).not.toHaveProperty("target");
+  });
 });

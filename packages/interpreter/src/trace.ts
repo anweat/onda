@@ -1,5 +1,6 @@
 import type { Cell, Point, Snapshot, SnapshotLog, VizEvent, WatchConfig } from "@onda/contracts";
 import type { RWOp } from "./rwop.js";
+import { importLegacyTraceWatchPlan, type TraceWatchPlan } from "./watch-plan.js";
 
 /** 每个容器的当前状态：cell id 与值一一对应、随槽位维护。 */
 interface ContainerState {
@@ -25,6 +26,10 @@ interface ContainerState {
  * 采样（on_write）：某条语句写入了被监听容器、或改变了标量 → 落一帧快照。
  */
 export function trace(ops: RWOp[], watch: WatchConfig): SnapshotLog {
+  return traceWithPlan(ops, importLegacyTraceWatchPlan(watch));
+}
+
+export function traceWithPlan(ops: RWOp[], plan: TraceWatchPlan): SnapshotLog {
   const containers = new Map<string, ContainerState>();
   const scalars = new Map<string, number>();
   const pointSeries = new Map<string, Point[]>();
@@ -33,14 +38,14 @@ export function trace(ops: RWOp[], watch: WatchConfig): SnapshotLog {
   let cellCounter = 0;
   let sampledStatements = 0;
 
-  const watchedContainers = new Set(watch.sampling.targets ?? []);
+  const watchedContainers = new Set(plan.sampling.targets);
   const identityModes = new Map(
-    Object.entries(watch.variables).map(([name, binding]) => [name, binding.identity ?? "by_value"] as const),
+    Object.entries(plan.variables).map(([name, binding]) => [name, binding.identity] as const),
   );
   const pointBindings: { channel: string; x: string; y: string }[] = [];
-  for (const [channel, binding] of Object.entries(watch.variables)) {
-    if (typeof binding.x === "string" && typeof binding.y === "string") {
-      pointBindings.push({ channel, x: binding.x, y: binding.y });
+  for (const [channel, binding] of Object.entries(plan.variables)) {
+    if (binding.point) {
+      pointBindings.push({ channel, x: binding.point.x, y: binding.point.y });
     }
   }
   const newId = (): string => `c${cellCounter++}`;
@@ -111,7 +116,7 @@ export function trace(ops: RWOp[], watch: WatchConfig): SnapshotLog {
     const shouldSample = touchedWatched || touchedPoints;
     if (shouldSample) {
       sampledStatements++;
-      if (shouldEmitSample(watch, sampledStatements, i >= ops.length)) emit(line, scope, events);
+      if (shouldEmitSample(plan, sampledStatements, i >= ops.length)) emit(line, scope, events);
     }
   }
 
@@ -147,9 +152,9 @@ function appendPointSamples(
   return touched;
 }
 
-function shouldEmitSample(watch: WatchConfig, sampledStatements: number, isLastStatement: boolean): boolean {
-  if (watch.sampling.strategy !== "every_nth") return true;
-  const n = Math.max(1, watch.sampling.n ?? 1);
+function shouldEmitSample(plan: TraceWatchPlan, sampledStatements: number, isLastStatement: boolean): boolean {
+  if (plan.sampling.kind !== "every_nth") return true;
+  const n = plan.sampling.n;
   return sampledStatements % n === 0 || isLastStatement;
 }
 

@@ -1,7 +1,11 @@
 import Interpreter, { type AstNode, type PseudoObject } from "js-interpreter";
 import type { SnapshotLog, WatchConfig } from "@onda/contracts";
-import { trace } from "./trace.js";
+import { traceWithPlan } from "./trace.js";
 import type { RWOp } from "./rwop.js";
+import {
+  importLegacyTraceWatchPlan,
+  type TraceWatchPlan,
+} from "./watch-plan.js";
 
 interface InstrumentedInterpreter extends Interpreter {
   __onda?: InstrumentState;
@@ -9,7 +13,7 @@ interface InstrumentedInterpreter extends Interpreter {
 
 interface InstrumentState {
   ops: RWOp[];
-  watch: WatchConfig;
+  plan: TraceWatchPlan;
   arrayNames: WeakMap<PseudoObject, string>;
   arrayValues: Map<string, number[]>;
   statementIds: WeakMap<AstNode, number>;
@@ -25,20 +29,34 @@ interface PendingWrite {
 
 const MAX_STEPS = 100_000;
 
+export class InterpreterStepLimitError extends Error {
+  constructor() {
+    super(`Interpreter exceeded ${MAX_STEPS} steps.`);
+    this.name = "InterpreterStepLimitError";
+  }
+}
+
 export function traceCode(code: string, watch: WatchConfig): SnapshotLog {
-  const ops = traceCodeOps(code, watch);
-  return trace(ops, watch);
+  return traceCodeWithPlan(code, importLegacyTraceWatchPlan(watch));
 }
 
 export function traceCodeOps(code: string, watch: WatchConfig): RWOp[] {
+  return traceCodeOpsWithPlan(code, importLegacyTraceWatchPlan(watch));
+}
+
+export function traceCodeWithPlan(code: string, plan: TraceWatchPlan): SnapshotLog {
+  return traceWithPlan(traceCodeOpsWithPlan(code, plan), plan);
+}
+
+export function traceCodeOpsWithPlan(code: string, plan: TraceWatchPlan): RWOp[] {
   const interpreter = new Interpreter(code) as InstrumentedInterpreter;
-  installInstrumentation(interpreter, watch);
+  installInstrumentation(interpreter, plan);
 
   let steps = 0;
   while (interpreter.step()) {
     steps++;
     if (steps > MAX_STEPS) {
-      throw new Error(`Interpreter exceeded ${MAX_STEPS} steps.`);
+      throw new InterpreterStepLimitError();
     }
   }
 
@@ -46,10 +64,10 @@ export function traceCodeOps(code: string, watch: WatchConfig): RWOp[] {
   return interpreter.__onda!.ops;
 }
 
-function installInstrumentation(interpreter: InstrumentedInterpreter, watch: WatchConfig): void {
+function installInstrumentation(interpreter: InstrumentedInterpreter, plan: TraceWatchPlan): void {
   const state: InstrumentState = {
     ops: [],
-    watch,
+    plan,
     arrayNames: new WeakMap(),
     arrayValues: new Map(),
     statementIds: new WeakMap(),
@@ -60,10 +78,10 @@ function installInstrumentation(interpreter: InstrumentedInterpreter, watch: Wat
   const originalSetValueToScope = interpreter.setValueToScope.bind(interpreter);
   interpreter.setValueToScope = (name: string, value: unknown): unknown => {
     const result = originalSetValueToScope(name, value);
-    if (!isWatched(name, state.watch)) return result;
+    if (!isWatched(name, state.plan)) return result;
 
     const line = currentLine(interpreter);
-    const scope = currentScope(state.watch);
+    const scope = currentScope(state.plan);
     if (isPseudoArray(value)) {
       const values = pseudoArrayToNumbers(value);
       if (!state.arrayNames.has(value)) {
@@ -95,11 +113,11 @@ function installInstrumentation(interpreter: InstrumentedInterpreter, watch: Wat
 
   const originalSetProperty = interpreter.setProperty.bind(interpreter);
   interpreter.setProperty = (obj: PseudoObject, name: string | number, value: unknown, descriptor?: unknown): unknown => {
-    if (typeof name === "string" && isWatched(name, state.watch) && isPseudoArray(value) && !state.arrayNames.has(value)) {
+    if (typeof name === "string" && isWatched(name, state.plan) && isPseudoArray(value) && !state.arrayNames.has(value)) {
       const values = pseudoArrayToNumbers(value);
       state.arrayNames.set(value, name);
       state.arrayValues.set(name, values);
-      state.ops.push({ kind: "init", container: name, values: [...values], line: currentLine(interpreter), scope: currentScope(state.watch) });
+      state.ops.push({ kind: "init", container: name, values: [...values], line: currentLine(interpreter), scope: currentScope(state.plan) });
     }
 
     const container = state.arrayNames.get(obj);
@@ -122,7 +140,7 @@ function recordArrayWrite(
   if (!values) return;
 
   const line = currentLine(interpreter);
-  const scope = currentScope(state.watch);
+  const scope = currentScope(state.plan);
   const oldValue = values[index];
   const stmt = currentStatementId(interpreter, state);
   const op: Extract<RWOp, { kind: "write" }> = { kind: "write", container, index, value, line, stmt, scope };
@@ -162,8 +180,8 @@ function flushPendingWrite(state: InstrumentState): void {
   state.pendingWrite = undefined;
 }
 
-function isWatched(name: string, watch: WatchConfig): boolean {
-  return Object.prototype.hasOwnProperty.call(watch.variables, name);
+function isWatched(name: string, plan: TraceWatchPlan): boolean {
+  return Object.prototype.hasOwnProperty.call(plan.variables, name);
 }
 
 function isPseudoArray(value: unknown): value is PseudoObject {
@@ -213,6 +231,6 @@ function currentStatementNode(interpreter: Interpreter): AstNode | undefined {
   return undefined;
 }
 
-function currentScope(watch: WatchConfig): string {
-  return watch.scope?.entry ?? "global";
+function currentScope(plan: TraceWatchPlan): string {
+  return plan.scope.entry;
 }

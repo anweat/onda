@@ -1,13 +1,14 @@
 import type {
   LayoutRole,
   Manifest,
-  ManifestItem,
   Role,
-  SpaceNode,
   StageIR,
-  StageNode,
-  TimelineEntry,
 } from "@onda/contracts";
+import {
+  compileManifestPrimitives,
+  withDefaultStage,
+  type CompileManifestItem,
+} from "./compiler-primitives.js";
 
 export interface ManifestDiagnostic {
   code: string;
@@ -25,73 +26,36 @@ export class ManifestCompileError extends Error {
   }
 }
 
-const DEFAULT_CANVAS = {
-  width: 1280,
-  height: 720,
-  background: "#111827",
-};
-
 export function compileManifest(manifest: Manifest): StageIR {
   const diagnostics = validateManifest(manifest);
   if (diagnostics.length > 0) throw new ManifestCompileError(diagnostics);
 
-  const nodes = manifest.items.map((item) => compileItem(item));
-  const timeline = compileTimeline(manifest);
-  const spaces = compileSpaces(manifest);
-
-  return {
-    canvas: {
-      width: manifest.canvas?.width ?? DEFAULT_CANVAS.width,
-      height: manifest.canvas?.height ?? DEFAULT_CANVAS.height,
-      background: manifest.canvas?.background ?? DEFAULT_CANVAS.background,
-    },
-    clock: { durationBeats: inferDurationBeats(manifest) },
-    spaces,
-    nodes,
-    timeline,
-  };
-}
-
-function compileItem(item: ManifestItem): StageNode {
-  const role = parseRole(item.role);
-  const target = role.layoutRole === "companion" || role.layoutRole === "comparison" ? role.target : undefined;
-  return {
-    id: item.id,
-    component: item.kind,
-    space: item.space ?? "stage",
-    channel: item.bind ? parseChannel(item.bind) : undefined,
-    layoutRole: role.layoutRole,
-    ...(target ? { target } : {}),
-    anchorTo: role.anchorTo,
-    style: item.style ?? {},
-  };
-}
-
-function compileSpaces(manifest: Manifest): SpaceNode[] {
-  const spaces = manifest.spaces ?? [];
-  return spaces.some((space) => space.id === "stage") ? spaces : [{ id: "stage", adapter: "pixel" }, ...spaces];
-}
-
-function compileTimeline(manifest: Manifest): TimelineEntry[] {
-  return (manifest.script ?? []).map((step, index) => {
-    const beat = step.at ?? index;
-    return {
-      beatStart: beat,
-      trigger: step.at !== undefined ? { kind: "at", beat } : { kind: "on", event: step.on ?? "" },
+  return compileManifestPrimitives({
+    ...(manifest.beat === undefined ? {} : { beat: manifest.beat }),
+    ...(manifest.canvas === undefined ? {} : { canvas: manifest.canvas }),
+    spaces: manifest.spaces ?? [],
+    items: manifest.items.map((item): CompileManifestItem => {
+      const role = parseRole(item.role);
+      const target = role.layoutRole === "companion" || role.layoutRole === "comparison"
+        ? role.target
+        : undefined;
+      return {
+        id: item.id,
+        component: item.kind,
+        ...(item.space === undefined ? {} : { space: item.space }),
+        ...(item.bind ? { channel: parseChannel(item.bind) } : {}),
+        layoutRole: role.layoutRole,
+        ...(target ? { target } : {}),
+        ...(role.anchorTo === undefined ? {} : { anchorTo: role.anchorTo }),
+        ...(item.style === undefined ? {} : { style: item.style }),
+      };
+    }),
+    script: (manifest.script ?? []).map((step) => ({
+      ...(step.at === undefined ? {} : { at: step.at }),
+      ...(step.on === undefined ? {} : { on: step.on }),
       actions: step.do,
-    };
+    })),
   });
-}
-
-function inferDurationBeats(manifest: Manifest): number {
-  if (typeof manifest.beat === "number" && Number.isFinite(manifest.beat)) return Math.max(0, manifest.beat);
-
-  const atBeats = (manifest.script ?? [])
-    .map((step) => step.at)
-    .filter((beat): beat is number => typeof beat === "number" && Number.isFinite(beat));
-  if (atBeats.length > 0) return Math.max(0, ...atBeats);
-
-  return Math.max(0, (manifest.script?.length ?? 1) - 1);
 }
 
 function parseChannel(bind: string): string {
@@ -134,7 +98,7 @@ function validateManifest(manifest: Manifest): ManifestDiagnostic[] {
   }
 
   const seen = new Set<string>();
-  const spaceIds = new Set(compileSpaces(manifest).map((space) => space.id));
+  const spaceIds = new Set(withDefaultStage(manifest.spaces ?? []).map((space) => space.id));
   for (const item of manifest.items) {
     if (seen.has(item.id)) {
       diagnostics.push({ code: "duplicate_item_id", message: `Duplicate item id '${item.id}'.`, itemId: item.id });
